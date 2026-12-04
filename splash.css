@@ -1,0 +1,184 @@
+/* 夜梟 開機畫面（A 極簡品牌版）
+ * 底圖：assets/splash-owl.jpg（從 夜梟AB.jpg 的 A 版裁出貓頭鷹＋測速相機）
+ * 標題：用真的字型疊上去，確保「梟」字正確
+ */
+@font-face {
+  font-family: "NightOwl Title";
+  src: url("assets/nightowl-title.woff2") format("woff2");
+  font-weight: 900;
+  font-display: block;
+  unicode-range: U+591C, U+689F; /* 夜 梟 */
+}
+
+#splash {
+  --amber: #ffb43a;
+  --amber-soft: rgba(255, 170, 50, 0.55);
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5svh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.5s ease;
+}
+#splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 標題 ---------- */
+.splash-title {
+  position: relative;
+  margin: 0;
+  font-family: "NightOwl Title", "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  font-weight: 900;
+  font-size: clamp(56px, min(19vw, 11svh), 120px);
+  line-height: 1;
+  letter-spacing: 0.12em;
+  padding-left: 0.12em; /* 抵銷最後一個字的字距，讓字置中 */
+  color: #f4f1ea;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.18);
+  opacity: 0;
+  animation: splash-title-in 0.9s 0.25s ease-out forwards;
+}
+/* 標題下方的琥珀色光線 */
+.splash-title::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.22em;
+  width: 70%;
+  height: 2px;
+  transform: translateX(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, var(--amber) 50%, transparent);
+  box-shadow: 0 0 12px 2px var(--amber-soft);
+  animation: splash-line-in 0.7s 0.8s ease-out forwards;
+}
+.splash-sub {
+  margin: clamp(16px, 3svh, 30px) 0 0;
+  font: 500 clamp(11px, 3vw, 14px) / 1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+  color: rgba(255, 200, 120, 0.55);
+  opacity: 0;
+  animation: splash-fade-in 0.8s 1s ease-out forwards;
+}
+
+/* ---------- 底圖 ---------- */
+.splash-art {
+  position: relative;
+  aspect-ratio: 508 / 1025;
+  height: min(70svh, calc(96vw * 1025 / 508));
+  opacity: 0;
+  animation: splash-art-in 1.1s ease-out forwards;
+}
+.splash-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* 四邊淡出成純黑，和背景融為一體 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 82%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 82%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* 眼睛發光（位置是底圖的百分比座標） */
+.splash-eye {
+  position: absolute;
+  top: 16.6%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 190, 70, 0.55) 0, rgba(255, 160, 40, 0.15) 35%, transparent 65%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: splash-eye-glow 1.6s 0.6s ease-in-out forwards;
+}
+.splash-eye--l { left: 21.3%; }
+.splash-eye--r { left: 78.7%; }
+
+/* 從測速相機往上擴散的波紋（圓心對齊底圖原本的波紋） */
+.splash-ripple {
+  position: absolute;
+  left: 50%;
+  top: 68%;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0.3);
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--amber);
+  filter: drop-shadow(0 0 6px var(--amber));
+  opacity: 0;
+  animation: splash-ripple 1.4s var(--delay, 0.7s) ease-out infinite;
+}
+
+/* 相機燈閃一下 */
+.splash-lamp {
+  position: absolute;
+  left: 56.7%;
+  top: 70%;
+  width: 14%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 220, 140, 0.9) 0, rgba(255, 170, 50, 0.35) 30%, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: splash-lamp 1.4s 0.6s ease-in-out infinite;
+}
+
+/* ---------- 動畫 ---------- */
+@keyframes splash-art-in {
+  from { opacity: 0; transform: scale(1.05); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes splash-title-in {
+  from { opacity: 0; filter: blur(8px); transform: translateY(-6px); }
+  to   { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes splash-line-in {
+  to { transform: translateX(-50%) scaleX(1); }
+}
+@keyframes splash-fade-in {
+  to { opacity: 1; }
+}
+@keyframes splash-eye-glow {
+  0%   { opacity: 0; }
+  45%  { opacity: 1; }
+  100% { opacity: 0.45; }
+}
+@keyframes splash-ripple {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  20%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(4.2); }
+}
+@keyframes splash-lamp {
+  0%, 100% { opacity: 0.2; }
+  30%      { opacity: 1; }
+}
+
+/* 使用者關閉動態效果時：不播動畫，直接顯示 */
+@media (prefers-reduced-motion: reduce) {
+  #splash *, #splash *::after {
+    animation: none !important;
+  }
+  .splash-title, .splash-sub, .splash-art { opacity: 1; }
+  .splash-title::after { transform: translateX(-50%) scaleX(1); }
+  .splash-eye { opacity: 0.45; }
+  .splash-ripple { display: none; }
+}

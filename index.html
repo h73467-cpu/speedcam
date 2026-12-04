@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>夜梟 NightOwl</title>
+  <link rel="preload" href="assets/splash-owl.jpg" as="image">
+  <link rel="preload" href="assets/nightowl-title.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="splash.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- 開機畫面 -->
+  <div id="splash" role="img" aria-label="夜梟 NightOwl 啟動中">
+    <h1 class="splash-title">夜梟</h1>
+    <p class="splash-sub">NIGHTOWL</p>
+    <div class="splash-art">
+      <img src="assets/splash-owl.jpg" alt="" decoding="async">
+      <span class="splash-eye splash-eye--l"></span>
+      <span class="splash-eye splash-eye--r"></span>
+      <span class="splash-lamp"></span>
+      <span class="splash-ripple" style="--delay: 0.7s"></span>
+      <span class="splash-ripple" style="--delay: 1.15s"></span>
+      <span class="splash-ripple" style="--delay: 1.6s"></span>
+    </div>
+  </div>
+
+  <!-- 駕駛畫面 -->
+  <main id="hud" data-level="0">
+    <header class="hud-top">
+      <span class="hud-gps" data-show="showGps"><i></i><b>GPS</b></span>
+      <span class="hud-clock" data-show="showClock"></span>
+      <span class="hud-mode"></span>
+      <button class="hud-gear" type="button" aria-label="設定">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </header>
+
+    <section class="hud-eyes" data-show="showEyes" aria-hidden="true">
+      <span class="eye"><i></i></span>
+      <span class="eye"><i></i></span>
+    </section>
+
+    <section class="hud-speed" data-show="showSpeed">
+      <output class="hud-speed-num">--</output>
+      <span class="hud-speed-unit">km/h</span>
+    </section>
+
+    <section class="hud-next">
+      <div class="hud-dist" data-show="showDistance">
+        <span class="hud-dist-num">--</span>
+        <span class="hud-dist-label">下一個測速點</span>
+      </div>
+      <div class="hud-limit" data-show="showLimit">
+        <span>限</span><b>--</b>
+      </div>
+    </section>
+
+    <section class="hud-mark" data-show="showMark">
+      <button class="mark-btn" type="button" data-type="fixed"><span>＋ 標記</span></button>
+      <button class="mark-btn mark-btn--mobile" type="button" data-type="mobile"><span>＋ 移動式</span></button>
+    </section>
+  </main>
+
+  <!-- 開始畫面（點一下才能啟用語音、螢幕常亮） -->
+  <div id="start" hidden>
+    <div class="start-card">
+      <h2>開始行車</h2>
+      <p>雛型階段還沒有接上真實測速資料。</p>
+      <button type="button" data-mode="demo" class="start-primary">模擬行車<small>假資料・時間加速 4 倍</small></button>
+      <button type="button" data-mode="gps">使用 GPS<small>真實車速・尚無測速點</small></button>
+    </div>
+  </div>
+
+  <!-- 設定 -->
+  <div id="settings" hidden>
+    <div class="set-head">
+      <h2>設定</h2>
+      <button type="button" class="set-close" aria-label="關閉設定">完成</button>
+    </div>
+    <div class="set-body">
+      <h3>畫面顯示</h3>
+      <div class="set-group" data-group="display"></div>
+      <p class="set-note">關掉的項目不會再更新畫面，可以省一點電，但效果有限。真正省電的是下面的「平時變暗」，加上純黑的背景。</p>
+
+      <h3>省電</h3>
+      <div class="set-group" data-group="power"></div>
+
+      <h3>提醒方式</h3>
+      <div class="set-group" data-group="alert"></div>
+
+      <h3>資料更新</h3>
+      <div class="set-group">
+        <div class="set-row">
+          <span>最後檢查<small class="set-last-check">尚未檢查</small></span>
+          <button type="button" class="set-btn set-check">立即檢查更新</button>
+        </div>
+      </div>
+
+      <h3>資料涵蓋範圍</h3>
+      <p class="set-warn">⚠ 雛型示意數字，不是真實資料。接上 GitHub Actions 後會依實際資料自動產生。</p>
+      <div class="cov">
+        <div class="cov-row cov-head"><span>縣市</span><span>固定</span><span>科技</span><span>區間</span><span>資料日期</span></div>
+        <div class="cov-list"></div>
+      </div>
+
+      <h3>自建標記</h3>
+      <div class="set-group">
+        <div class="set-row"><span>本機已標記<small>停車後整理的清單尚未實作</small></span><b class="set-mark-count">0 個</b></div>
+      </div>
+
+      <p class="set-foot">夜梟 NightOwl・雛型</p>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="splash.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

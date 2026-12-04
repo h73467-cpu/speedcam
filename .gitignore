@@ -1,0 +1,7 @@
+# 原始設計圖（網站只用裁切後的 assets/splash-owl.jpg）
+夜梟.jpg
+夜梟AB.jpg
+
+.playwright-cli/
+.DS_Store
+Thumbs.db
