@@ -28,7 +28,8 @@
   const settings = loadSettings();
 
   function loadSettings() {
-    const s = {};
+    const s = { textSize: "l" }; // 文字大小：m 標準 / l 大 / xl 特大
+
     for (const [, key, , , def] of SETTING_DEFS) s[key] = def;
     try {
       Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
@@ -57,6 +58,10 @@
   function applySettings() {
     document.querySelectorAll("[data-show]").forEach((node) => {
       node.classList.toggle("is-off", !settings[node.dataset.show]);
+    });
+    document.body.dataset.text = settings.textSize;
+    document.querySelectorAll(".seg button").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.text === settings.textSize));
     });
     document.body.classList.toggle("dim-idle", settings.dimIdle);
     document.body.classList.toggle("mark-two", settings.markTwo);
@@ -349,6 +354,13 @@
     }
     refreshSubRows();
     buildCoverage();
+    document.querySelectorAll(".seg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        settings.textSize = b.dataset.text;
+        saveSettings();
+        applySettings();
+      });
+    });
   }
   function refreshSubRows() {
     document.querySelectorAll(".set-row[data-parent]").forEach((row) => {
