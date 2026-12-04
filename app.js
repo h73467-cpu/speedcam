@@ -21,6 +21,7 @@
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
+    ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
     ["alert", "beep", "警示音", "", true],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
   ];
@@ -28,8 +29,10 @@
   const settings = loadSettings();
 
   function loadSettings() {
-    const s = { textSize: "l" }; // 文字大小：m 標準 / l 大 / xl 特大
-
+    const s = {
+      textSize: "l", // 文字大小：m 標準 / l 大 / xl 特大
+      voiceStyle: "normal", // 語音風格：normal 標準 / cute 親愛的 / en 英文
+    };
     for (const [, key, , , def] of SETTING_DEFS) s[key] = def;
     try {
       Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
@@ -60,9 +63,13 @@
       node.classList.toggle("is-off", !settings[node.dataset.show]);
     });
     document.body.dataset.text = settings.textSize;
-    document.querySelectorAll(".seg button").forEach((b) => {
-      b.setAttribute("aria-checked", String(b.dataset.text === settings.textSize));
+    document.querySelectorAll(".seg[data-setting]").forEach((seg) => {
+      seg.querySelectorAll("button").forEach((b) => {
+        b.setAttribute("aria-checked", String(b.dataset.value === settings[seg.dataset.setting]));
+      });
     });
+    const v = pickVoice();
+    setText($(".voice-name"), v ? `使用手機語音：${v.name}` : "這台裝置沒有可用的語音");
     document.body.classList.toggle("dim-idle", settings.dimIdle);
     document.body.classList.toggle("mark-two", settings.markTwo);
     syncWakeLock();
@@ -100,6 +107,7 @@
 
     const over = level > 0 && state.speed != null && state.limit != null && state.speed > state.limit;
     hud.classList.toggle("is-over", over);
+    checkOverspeed(level);
 
     if (settings.showSpeed) setText(el.speed, state.speed == null ? "--" : String(Math.round(state.speed)));
     if (settings.showLimit) setText(el.limit, state.limit == null ? "--" : String(state.limit));
@@ -131,9 +139,27 @@
   function alertAt(meters) {
     if (settings.beep) beep(meters <= 100 ? 2 : 1);
     if (settings.vibrate && navigator.vibrate) navigator.vibrate(meters <= 100 ? [200, 100, 200] : 200);
-    if (settings.voice) {
-      const limitText = state.limit ? `，速限 ${state.limit}` : "";
-      speak(`前方 ${meters} 公尺，測速照相${limitText}`);
+    if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit }));
+  }
+
+  // 接近測速點時超速：開始超速時播報，持續超速每 15 秒再提醒
+  // 降到速限 2 公里以下才算解除，避免在速限附近一直重複播報
+  const OVER_REPEAT_MS = 15000;
+  const overState = { active: false, lastAt: 0 };
+  function checkOverspeed(level) {
+    const { speed, limit } = state;
+    // 離開測速點範圍才重置；同一個測速點附近兩次提醒至少隔 15 秒
+    if (level === 0 || speed == null || limit == null) { overState.active = false; overState.lastAt = 0; return; }
+    if (!overState.active && speed > limit) {
+      overState.active = true;
+    } else if (overState.active && speed <= limit - 2) {
+      overState.active = false;
+    }
+    if (!overState.active || !settings.voice || !settings.overVoice) return;
+    const now = Date.now();
+    if (now - overState.lastAt >= OVER_REPEAT_MS) {
+      overState.lastAt = now;
+      speak(phrase("over", { v: Math.round(speed) }), { queue: true });
     }
   }
 
@@ -165,12 +191,68 @@
       osc.stop(t + 0.18);
     }
   }
-  function speak(text) {
+  // ---------------- 語音風格 ----------------
+  const VOICE_STYLES = {
+    normal: {
+      lang: "zh-TW", pitch: 1, rate: 1.05,
+      camera: ({ m, limit }) => `前方 ${m} 公尺，測速照相${limit ? `，速限 ${limit}` : ""}`,
+      over: ({ v }) => `您已經超速，車速 ${v} 公里`,
+      marked: () => "已標記",
+      undone: () => "已取消",
+    },
+    cute: {
+      // 網頁只能用手機內建語音：挑女聲、音調調高、說慢一點
+      lang: "zh-TW", pitch: 1.4, rate: 0.95, female: true,
+      camera: ({ m, limit }) => `親愛的～前方 ${m} 公尺有測速照相喔${limit ? `，速限 ${limit} 唷` : ""}`,
+      over: ({ v }) => `親愛的～您已經超速了啦，車速 ${v} 公里，開慢一點嘛`,
+      marked: () => "親愛的，幫你標記好了喔",
+      undone: () => "親愛的，已經取消囉",
+    },
+    en: {
+      lang: "en-US", pitch: 1, rate: 1,
+      camera: ({ m, limit }) => `Speed camera in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
+      over: ({ v }) => `You are speeding. Current speed ${v} kilometers per hour.`,
+      marked: () => "Marked.",
+      undone: () => "Cancelled.",
+    },
+  };
+  const style = () => VOICE_STYLES[settings.voiceStyle] || VOICE_STYLES.normal;
+  const phrase = (key, args = {}) => style()[key](args);
+
+  // 已知的女聲名稱（iPhone 美佳、Windows 曉臻／涵涵、Google 等）
+  const FEMALE_RE = /mei-?jia|美佳|hsiao|曉|hanhan|涵涵|yating|雅婷|tingting|婷婷|sin-?ji|samantha|female|女/i;
+  const MALE_RE = /zhiwei|志偉|yunjhe|male|男/i;
+
+  function pickVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const st = style();
+    const all = speechSynthesis.getVoices();
+    const want = st.lang.toLowerCase();
+    const base = want.split("-")[0];
+    let list = all.filter((v) => v.lang.replace("_", "-").toLowerCase() === want);
+    if (!list.length) list = all.filter((v) => v.lang.toLowerCase().startsWith(base));
+    if (!list.length) return null;
+    if (st.female) {
+      return list.find((v) => FEMALE_RE.test(v.name)) || list.find((v) => !MALE_RE.test(v.name)) || list[0];
+    }
+    return list.find((v) => v.localService) || list[0];
+  }
+  if ("speechSynthesis" in window) {
+    // 語音清單是非同步載入的，載好後更新設定頁顯示的語音名稱
+    speechSynthesis.addEventListener?.("voiceschanged", () => applySettings());
+  }
+
+  // queue：排在目前這句後面講（超速提醒），否則打斷目前這句
+  function speak(text, { queue = false } = {}) {
     if (!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
+    if (!queue) speechSynthesis.cancel();
+    const st = style();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "zh-TW";
-    u.rate = 1.05;
+    let voice = pickVoice();
+    try { if (voice) u.voice = voice; } catch { voice = null; } // 指定失敗就用系統預設語音
+    u.lang = voice ? voice.lang : st.lang;
+    u.pitch = st.pitch;
+    u.rate = st.rate;
     speechSynthesis.speak(u);
   }
 
@@ -300,7 +382,7 @@
     hud.classList.remove("flash-ok");
     void hud.offsetWidth; // 讓動畫可以重播
     hud.classList.add("flash-ok");
-    if (settings.voice) speak("已標記");
+    if (settings.voice) speak(phrase("marked"));
     else if (settings.beep) beep(1);
 
     const label = btn.innerHTML;
@@ -317,7 +399,7 @@
   function doUndo() {
     saveMarks(loadMarks().filter((m) => m.id !== undo.id));
     endUndo();
-    if (settings.voice) speak("已取消");
+    if (settings.voice) speak(phrase("undone"));
     toast("已取消標記");
   }
   function endUndo() {
@@ -354,13 +436,25 @@
     }
     refreshSubRows();
     buildCoverage();
-    document.querySelectorAll(".seg button").forEach((b) => {
-      b.addEventListener("click", () => {
-        settings.textSize = b.dataset.text;
-        saveSettings();
-        applySettings();
+    document.querySelectorAll(".seg[data-setting]").forEach((seg) => {
+      const key = seg.dataset.setting;
+      seg.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => {
+          settings[key] = b.dataset.value;
+          saveSettings();
+          applySettings();
+          if (key === "voiceStyle") playSample(false); // 換風格時直接念一句給你聽
+        });
       });
     });
+    $(".set-try").addEventListener("click", () => playSample(true));
+  }
+
+  // 試聽：測速提醒，加上超速提醒（full 時）
+  function playSample(full) {
+    unlockAudio();
+    speak(phrase("camera", { m: 300, limit: 70 }));
+    if (full) speak(phrase("over", { v: 82 }), { queue: true });
   }
   function refreshSubRows() {
     document.querySelectorAll(".set-row[data-parent]").forEach((row) => {

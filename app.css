@@ -354,9 +354,11 @@ body.mark-two .mark-btn--mobile { display: block; }
   font-weight: 600;
   cursor: pointer;
 }
-.seg button[data-text="m"] { font-size: 17px; }
-.seg button[data-text="l"] { font-size: 20px; }
-.seg button[data-text="xl"] { font-size: 24px; }
+.seg { margin-bottom: 4px; }
+.seg button { font-size: calc(17px * var(--s)); }
+.seg--text button[data-value="m"] { font-size: 17px; }
+.seg--text button[data-value="l"] { font-size: 20px; }
+.seg--text button[data-value="xl"] { font-size: 24px; }
 .seg button[aria-checked="true"] { border-color: var(--amber); background: #1f1608; color: var(--amber); }
 
 /* 開關 */

@@ -83,10 +83,10 @@
     </div>
     <div class="set-body">
       <h3>文字大小</h3>
-      <div class="seg" role="radiogroup" aria-label="文字大小">
-        <button type="button" role="radio" data-text="m">標準</button>
-        <button type="button" role="radio" data-text="l">大</button>
-        <button type="button" role="radio" data-text="xl">特大</button>
+      <div class="seg seg--text" role="radiogroup" aria-label="文字大小" data-setting="textSize">
+        <button type="button" role="radio" data-value="m">標準</button>
+        <button type="button" role="radio" data-value="l">大</button>
+        <button type="button" role="radio" data-value="xl">特大</button>
       </div>
       <p class="set-note">車速的大數字不受影響，其他文字都會一起放大。</p>
 
@@ -99,6 +99,20 @@
 
       <h3>提醒方式</h3>
       <div class="set-group" data-group="alert"></div>
+
+      <h3>語音風格</h3>
+      <div class="seg" role="radiogroup" aria-label="語音風格" data-setting="voiceStyle">
+        <button type="button" role="radio" data-value="normal">標準</button>
+        <button type="button" role="radio" data-value="cute">親愛的</button>
+        <button type="button" role="radio" data-value="en">English</button>
+      </div>
+      <div class="set-group">
+        <div class="set-row">
+          <span>試聽<small class="voice-name">　</small></span>
+          <button type="button" class="set-btn set-try">▶ 試聽</button>
+        </div>
+      </div>
+      <p class="set-note">「親愛的」是用手機內建的女聲，把音調調高、說慢一點，效果會因手機而不同。</p>
 
       <h3>資料更新</h3>
       <div class="set-group">
