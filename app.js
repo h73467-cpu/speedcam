@@ -25,6 +25,7 @@
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
+    ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
     ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，150 公尺前提醒一次；市區太吵可以關掉", true],
     ["alert", "beep", "警示音", "", true],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
@@ -38,6 +39,7 @@
     const s = {
       textSize: "l", // 文字大小：m 標準 / l 大 / xl 特大
       voiceStyle: "normal", // 語音風格：normal 標準 / cute 親愛的 / en 英文
+      alertSound: "owl", // 提醒聲音：owl 台灣錄音 / owl2 印度錄音（仿台灣叫法）：500、300 公尺叫聲＋100 公尺語音；voice 全部語音
     };
     for (const [, key, , , def] of SETTING_DEFS) s[key] = def;
     try {
@@ -167,10 +169,20 @@
     }
   }
 
+  // 貓頭鷹模式：500 公尺叫聲（慢）→ 300 公尺叫聲（快，越來越近的感覺）→ 100 公尺才用語音說距離
+  // 科技執法只提醒一次，直接用語音
   function alertAt(meters) {
-    if (settings.beep) beep(meters <= 100 ? 2 : 1);
     if (settings.vibrate && navigator.vibrate) navigator.vibrate(meters <= 100 ? [200, 100, 200] : 200);
+    const owl = OWL_SOUNDS[settings.alertSound] && state.kind !== "tech";
+    if (owl && meters >= 500) return playOwl("slow");
+    if (owl && meters >= 300) return playOwl("fast");
+    if (settings.beep) beep(meters <= 100 ? 2 : 1);
     if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind }));
+  }
+
+  // 通過測速點：有提醒過、而且曾經靠近到 80 公尺內，才算真的通過（避免方向誤判時亂報）
+  function announcePassed(kind) {
+    if (settings.voice && settings.passVoice) speak(phrase("passed", { kind }), { queue: true });
   }
 
   // 接近測速點時超速：開始超速時播報，持續超速每 15 秒再提醒
@@ -196,10 +208,28 @@
 
   // ---------------- 聲音 ----------------
   let audioCtx = null;
+  // 黃嘴角鴞叫聲，兩種可選。patterns：[秒, 第幾個檔]
+  // slow＝500 公尺（平常節奏）；fast＝300 公尺（叫得更急，聽起來越來越近）
+  const OWL_SOUNDS = {
+    // 台灣錄音（蔡明剛 XC439754）：一聲「嘟嘟」，野外約 3 秒叫一次
+    owl: {
+      files: ["assets/owl-call.mp3"],
+      slow: [[0, 0], [3.0, 0]],
+      fast: [[0, 0], [1.0, 0], [2.0, 0], [3.0, 0]],
+    },
+    // 印度錄音（Mandar Bhagat XC417765）調成仿台灣的「嘟、嘟——」：短音＋長音
+    owl2: {
+      files: ["assets/owl-note1.mp3", "assets/owl-note2.mp3"],
+      slow: [[0, 0], [1.0, 1], [3.2, 0], [4.2, 1]],
+      fast: [[0, 0], [0.5, 1], [1.25, 0], [1.75, 1], [2.5, 0], [3.0, 1]],
+    },
+  };
+  const hootBufs = {}; // 已解碼的叫聲：{ owl: [AudioBuffer…], owl2: […] }
   function unlockAudio() {
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") audioCtx.resume();
+      loadHoot(settings.alertSound);
     } catch { audioCtx = null; }
     // iPhone 要在使用者點擊時先講一次話，之後才能自動播報
     if ("speechSynthesis" in window) {
@@ -207,6 +237,34 @@
       speechSynthesis.speak(u);
     }
   }
+  const hootLoading = new Set();
+  function loadHoot(name) {
+    const snd = OWL_SOUNDS[name];
+    if (!snd || !audioCtx || hootBufs[name] || hootLoading.has(name)) return;
+    hootLoading.add(name);
+    const load = (url) => fetch(url)
+      .then((r) => r.arrayBuffer())
+      // 舊版 Safari 只支援 callback 寫法
+      .then((ab) => new Promise((ok, fail) => audioCtx.decodeAudioData(ab, ok, fail)));
+    Promise.all(snd.files.map(load))
+      .then((bufs) => (hootBufs[name] = bufs))
+      .catch((e) => console.warn("叫聲載入失敗", e))
+      .finally(() => hootLoading.delete(name));
+  }
+
+  function playOwl(pattern) {
+    const name = settings.alertSound;
+    const bufs = hootBufs[name];
+    if (!audioCtx || !bufs) { loadHoot(name); return beep(pattern === "fast" ? 3 : 1); } // 還沒載入就用嗶聲代替
+    const t0 = audioCtx.currentTime + 0.05;
+    for (const [dt, note] of OWL_SOUNDS[name][pattern]) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = bufs[note];
+      src.connect(audioCtx.destination);
+      src.start(t0 + dt);
+    }
+  }
+
   function beep(times) {
     if (!audioCtx) return;
     for (let i = 0; i < times; i++) {
@@ -233,6 +291,7 @@
       marked: () => "已標記",
       again: ({ n }) => `已再次確認，第 ${n} 次`,
       undone: () => "已取消",
+      passed: ({ kind }) => (kind === "section" ? "已進入區間測速，請保持速限" : kind === "tech" ? "已通過路口" : `已通過${ZH_KIND[kind]}`),
       paused: () => "已經停車五分鐘，夜梟暫停定位",
     },
     cute: {
@@ -243,6 +302,7 @@
       marked: () => "親愛的，幫你標記好了喔",
       again: ({ n }) => `親愛的，這裡已經第 ${n} 次看到囉`,
       undone: () => "親愛的，已經取消囉",
+      passed: ({ kind }) => (kind === "section" ? "親愛的，進入區間測速了，要保持速限喔" : kind === "tech" ? "親愛的，已經通過路口囉" : `親愛的，已經通過${ZH_KIND[kind]}囉`),
       paused: () => "親愛的，停車五分鐘了，夜梟先休息囉",
     },
     en: {
@@ -252,6 +312,7 @@
       marked: () => "Marked.",
       again: ({ n }) => `Confirmed again. ${n} times.`,
       undone: () => "Cancelled.",
+      passed: ({ kind }) => (kind === "section" ? "Entering average speed zone. Keep to the limit." : `${EN_KIND[kind]} passed.`),
       paused: () => "Parked for five minutes. Night Owl paused.",
     },
   };
@@ -317,6 +378,7 @@
   const sim = { target: 60 };
 
   function newSimCamera() {
+    if (state.alerted.size) announcePassed(state.kind);
     state.distance = 900 + Math.random() * 1300;
     state.limit = LIMITS[Math.floor(Math.random() * LIMITS.length)];
     state.kind = Math.random() < 0.15 ? "section" : "camera";
@@ -404,6 +466,7 @@
   const motion = { heading: null, anchor: null };
   const alertMemory = new Map(); // 測速點 id → { set, at }：同一點不重複提醒
   let targetId = null;
+  let passing = null; // 目前目標：{ id, kind, minD }，用來判斷「已通過」
 
   // 行進方向：車速夠快時用 GPS 給的方向，否則用移動超過 20 公尺的兩點自己算
   function updateHeading(c, kmh) {
@@ -460,6 +523,11 @@
     if (!lastFix || state.paused) return;
     const c = lastFix.coords;
     const t = findTarget(c.latitude, c.longitude, motion.heading);
+    if (passing && (!t || t.cam.id !== passing.id)) {
+      const mem = alertMemory.get(passing.id);
+      if (passing.minD <= 80 && mem && mem.set.size) announcePassed(passing.kind);
+      passing = null;
+    }
     if (t) {
       if (t.cam.id !== targetId) {
         targetId = t.cam.id;
@@ -470,6 +538,8 @@
       state.distance = t.d;
       state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : t.cam.flags & 4 ? "tech" : "camera");
       state.limit = state.kind === "tech" ? null : t.cam.limit; // 科技執法不測速，不做超速提醒
+      if (!passing) passing = { id: targetId, kind: state.kind, minD: t.d };
+      passing.minD = Math.min(passing.minD, t.d);
       checkAlerts();
     } else {
       targetId = null;
@@ -682,6 +752,7 @@
           saveSettings();
           applySettings();
           if (key === "voiceStyle") playSample(false); // 換風格時直接念一句給你聽
+          if (key === "alertSound" && OWL_SOUNDS[b.dataset.value]) { unlockAudio(); setTimeout(() => playOwl("fast"), 400); }
         });
       });
     });
@@ -696,6 +767,17 @@
   // 試聽：測速提醒，加上超速提醒（full 時）
   function playSample(full) {
     unlockAudio();
+    if (full && OWL_SOUNDS[settings.alertSound]) {
+      // 完整示範：慢叫聲 → 快叫聲 → 語音 100 公尺 → 通過
+      playOwl("slow");
+      const slowLen = OWL_SOUNDS[settings.alertSound].slow.at(-1)[0];
+      setTimeout(() => playOwl("fast"), (slowLen + 1.5) * 1000);
+      setTimeout(() => {
+        speak(phrase("camera", { m: 100, limit: 70 }));
+        speak(phrase("passed", { kind: "camera" }), { queue: true });
+      }, (slowLen + 1.5 + OWL_SOUNDS[settings.alertSound].fast.at(-1)[0] + 1.5) * 1000);
+      return;
+    }
     speak(phrase("camera", { m: 300, limit: 70 }));
     if (full) speak(phrase("over", { v: 82 }), { queue: true });
   }

@@ -340,6 +340,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 .set-row.is-disabled { opacity: 0.35; pointer-events: none; }
 .set-note, .set-warn, .set-foot { margin: 12px 0 0; font-size: calc(15px * var(--s)); line-height: 1.6; color: var(--muted); }
 .set-warn { color: #b98a3a; }
+.set-note a { color: var(--amber-mid); }
 .set-foot { margin-top: 36px; text-align: center; letter-spacing: 0.15em; }
 .set-btn {
   flex: 0 0 auto;
