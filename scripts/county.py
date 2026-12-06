@@ -15,6 +15,7 @@ import math
 import re
 import sys
 import time
+import urllib.parse
 from typing import Callable
 
 SOURCE_TIMEOUT = 30  # 每個縣市網址最多等 30 秒（有些網站對國外主機不回應）
@@ -253,7 +254,7 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
                     continue
                 if fmt.upper() in ("XML", "RDF", "PDF", "XLSX", "ODS"):
                     continue
-                host = re.sub(r"^https?://([^/]+).*", r"", url)
+                host = urllib.parse.urlparse(url).netloc
                 if host in dead_hosts:
                     err = f"{host} 連不上"
                     continue
