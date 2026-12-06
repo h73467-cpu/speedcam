@@ -14,7 +14,11 @@ import json
 import math
 import re
 import sys
+import time
 from typing import Callable
+
+SOURCE_TIMEOUT = 30  # 每個縣市網址最多等 30 秒（有些網站對國外主機不回應）
+TOTAL_BUDGET = 8 * 60  # 縣市資料最多花 8 分鐘，超過的來源沿用上次結果
 
 # 和 build_data.py 共用的旗標
 F_SECTION = 1  # 區間測速
@@ -65,7 +69,9 @@ COUNTY_NAME = {
 # ---------------- 目錄 ----------------
 def load_catalog(fetch: Callable[[str], bytes]) -> dict[str, dict]:
     csv.field_size_limit(10**9)
-    text = fetch(CATALOG_URL).decode("utf-8-sig")
+    t0 = time.time()
+    text = fetch(CATALOG_URL, 240).decode("utf-8-sig")
+    print(f"  目錄 {len(text) // 1_000_000} MB，{time.time() - t0:.0f} 秒", flush=True)
     return {r["資料集識別碼"]: r for r in csv.DictReader(io.StringIO(text))}
 
 
@@ -230,9 +236,14 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
     by_slug: dict[str, list] = {}
     new_cache = {}
     status = []
+    start = time.time()
     for key, slug, kind, how, res_pat in SOURCES:
         rows, info, err = None, None, ""
-        ds = find_dataset(catalog, how) if catalog else None
+        t0 = time.time()
+        over = t0 - start > TOTAL_BUDGET
+        ds = find_dataset(catalog, how) if catalog and not over else None
+        if over:
+            err = "超過時間上限"
         if ds:
             info = {"id": ds["資料集識別碼"], "name": ds["資料集名稱"].strip(), "modified": ds["詮釋資料更新時間"][:10]}
             got = []
@@ -242,7 +253,7 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
                 if fmt.upper() in ("XML", "RDF", "PDF", "XLSX", "ODS"):
                     continue
                 try:
-                    table = to_table(fetch(url))
+                    table = to_table(fetch(url, SOURCE_TIMEOUT))
                 except Exception as e:
                     err = str(e)[:80]
                     continue
@@ -254,7 +265,7 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
                     break  # 同一份資料的 JSON／CSV 版本只取一個
             if got:
                 rows = got
-        elif catalog:
+        elif catalog and not over:
             err = "找不到資料集"
         stale = rows is None
         if stale and key in cache:
@@ -273,7 +284,7 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
         status.append({"key": key, "county": COUNTY_NAME[slug], "kind": kind, "count": len(uniq),
                        "dataset": info["id"] if info else None, "modified": info["modified"] if info else None,
                        "stale": stale, "error": err if stale else ""})
-        print(f"  {key:18} {len(uniq):4} 筆 {'（沿用上次）' if stale else ''}{err if stale else ''}")
+        print(f"  {key:18} {len(uniq):4} 筆 {time.time() - t0:4.0f} 秒 {'（沿用上次）' if stale else ''}{err if stale else ''}", flush=True)
     return by_slug, new_cache, status
 
 

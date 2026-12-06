@@ -99,9 +99,9 @@ def parse_direct(text: str) -> tuple[int | None, int]:
     return None, flags
 
 
-def fetch(url: str) -> bytes:
+def fetch(url: str, timeout: float = 120) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (nightowl-data-bot)"})
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
 

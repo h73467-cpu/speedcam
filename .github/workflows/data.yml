@@ -15,11 +15,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: 下載並轉換官方資料
+        env:
+          PYTHONUNBUFFERED: "1"
         run: uv run scripts/build_data.py
       - name: 有變動才提交
         run: |
