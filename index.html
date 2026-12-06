@@ -5,8 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="夜梟">
   <title>夜梟 NightOwl</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="preload" href="assets/splash-owl.jpg" as="image">
   <link rel="preload" href="assets/nightowl-title.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="splash.css">
@@ -34,7 +39,10 @@
       <span class="hud-gps" data-show="showGps"><i></i><b>GPS</b></span>
       <span class="hud-clock" data-show="showClock"></span>
       <span class="hud-mode"></span>
-      <button class="hud-gear" type="button" aria-label="設定">
+      <button class="hud-gear hud-map" type="button" aria-label="地圖">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13m6-10.5v13"/></svg>
+      </button>
+      <button class="hud-gear hud-set" type="button" aria-label="設定">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
       </button>
     </header>
@@ -69,14 +77,26 @@
   <div id="start" hidden>
     <div class="start-card">
       <h2>開始行車</h2>
-      <p>雛型階段還沒有接上真實測速資料。</p>
-      <button type="button" data-mode="demo" class="start-primary">模擬行車<small>假資料・時間加速 4 倍</small></button>
-      <button type="button" data-mode="gps">使用 GPS<small>真實車速・尚無測速點</small></button>
+      <p class="start-data">讀取測速資料…</p>
+      <button type="button" data-mode="gps" class="start-primary">使用 GPS<small>真實車速・接近測速點語音提醒</small></button>
+      <button type="button" data-mode="demo">模擬行車<small>假資料・時間加速 4 倍，看畫面和提醒效果</small></button>
+      <button type="button" class="start-map">先看地圖<small>停車時規劃、整理自建標記</small></button>
+    </div>
+  </div>
+
+  <!-- 停車自動暫停 -->
+  <div id="paused" hidden>
+    <div class="start-card">
+      <h2>已暫停定位</h2>
+      <p>停車超過 5 分鐘，為了省電已經停止定位，螢幕也可以自動關閉。</p>
+      <p class="paused-marks"></p>
+      <button type="button" class="start-primary paused-resume">繼續行車</button>
+      <button type="button" class="paused-review">整理本趟標記</button>
     </div>
   </div>
 
   <!-- 設定 -->
-  <div id="settings" hidden>
+  <div id="settings" class="sheet" hidden>
     <div class="set-head">
       <h2>設定</h2>
       <button type="button" class="set-close" aria-label="關閉設定">完成</button>
@@ -114,33 +134,92 @@
       </div>
       <p class="set-note">「親愛的」是用手機內建的女聲，把音調調高、說慢一點，效果會因手機而不同。</p>
 
-      <h3>資料更新</h3>
-      <div class="set-group">
-        <div class="set-row">
-          <span>最後檢查<small class="set-last-check">尚未檢查</small></span>
-          <button type="button" class="set-btn set-check">立即檢查更新</button>
-        </div>
-      </div>
-
-      <h3>資料涵蓋範圍</h3>
-      <p class="set-warn">⚠ 雛型示意數字，不是真實資料。接上 GitHub Actions 後會依實際資料自動產生。</p>
-      <div class="cov">
-        <div class="cov-row cov-head"><span>縣市</span><span>固定</span><span>科技</span><span>區間</span><span>資料日期</span></div>
-        <div class="cov-list"></div>
-      </div>
+      <h3>安全</h3>
+      <div class="set-group" data-group="safety"></div>
+      <p class="set-note">車速超過 10 km/h 時，地圖和標記整理會上鎖，只能按「標記」。</p>
 
       <h3>自建標記</h3>
       <div class="set-group">
-        <div class="set-row"><span>本機已標記<small>停車後整理的清單尚未實作</small></span><b class="set-mark-count">0 個</b></div>
+        <div class="set-row"><span>本機標記<small class="set-mark-sum">還沒有標記</small></span><button type="button" class="set-btn set-marks">整理標記</button></div>
+        <div class="set-row"><span>地圖<small>看全部測速點、點地圖新增、拖曳修正位置</small></span><button type="button" class="set-btn set-map">開啟地圖</button></div>
+        <div class="set-row"><span>備份<small>匯出成檔案，換手機或給家人時匯入</small></span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
       </div>
 
-      <p class="set-foot">夜梟 NightOwl・雛型</p>
+      <h3>測速資料</h3>
+      <div class="set-group">
+        <div class="set-row">
+          <span>目前資料<small class="data-info">讀取中…</small></span>
+          <button type="button" class="set-btn set-check">立即檢查更新</button>
+        </div>
+      </div>
+      <p class="set-note">來源：警政署「測速執法設置點」（政府資料開放平台），每天自動整理一次，存在手機裡，開車時不需要網路。</p>
+
+      <h3>資料涵蓋範圍</h3>
+      <div class="cov">
+        <div class="cov-row cov-head"><span>縣市</span><span>測速點</span><span>含區間</span></div>
+        <div class="cov-list"></div>
+      </div>
+      <p class="set-warn">目前只有警政署的全國資料。各縣市自己公布的科技執法（闖紅燈、違規轉彎）和區間測速還沒接入，這些地方的提醒不完整。部分測速點的方向寫成「往大溪方向」這類地名，看不出方位，會兩個方向都提醒。</p>
+
+      <p class="set-foot">夜梟 NightOwl</p>
     </div>
   </div>
 
+  <!-- 自建標記清單 -->
+  <div id="marks" class="sheet" hidden>
+    <div class="set-head">
+      <h2>自建標記</h2>
+      <button type="button" class="set-close marks-close">完成</button>
+    </div>
+    <div class="set-body">
+      <div class="seg marks-tabs" role="radiogroup" aria-label="篩選">
+        <button type="button" role="radio" data-value="pending">待確認</button>
+        <button type="button" role="radio" data-value="all">全部</button>
+      </div>
+      <div class="marks-list"></div>
+      <p class="set-note">沒整理也沒關係，待確認的點一樣會提醒。點一下可以補上類型、速限、方向，或到地圖上拖曳修正位置。</p>
+      <div class="set-group">
+        <div class="set-row"><span>地圖<small>點地圖空白處也可以新增</small></span><button type="button" class="set-btn marks-map">開啟地圖</button></div>
+        <div class="set-row"><span>備份</span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
+      </div>
+    </div>
+    <div class="lock-cover"><div><b>行車中已上鎖</b><p>停車後再整理。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
+  </div>
+
+  <!-- 編輯標記 -->
+  <div id="editor" class="sheet" hidden>
+    <div class="set-head">
+      <button type="button" class="set-close set-close--plain ed-cancel">取消</button>
+      <h2>整理標記</h2>
+      <button type="button" class="set-close ed-save">確認</button>
+    </div>
+    <div class="set-body ed-body"></div>
+    <div class="lock-cover"><div><b>行車中已上鎖</b><p>停車後再整理。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
+  </div>
+
+  <!-- 地圖 -->
+  <div id="map" class="sheet" hidden>
+    <div class="set-head map-bar">
+      <button type="button" class="set-close set-close--plain map-close">返回</button>
+      <h2>地圖</h2>
+      <span class="set-btns">
+        <button type="button" class="set-btn map-add-here">＋這裡</button>
+        <button type="button" class="set-btn map-me" aria-label="移到我的位置">◎</button>
+      </span>
+    </div>
+    <div class="map-canvas"></div>
+    <div class="map-legend"><span><i class="lg-gov"></i>官方</span><span><i class="lg-sec"></i>區間</span><span><i class="mk-pin mk-pin--fixed"></i>自建</span><span><i class="mk-pin mk-pin--mobile"></i>移動式</span><span><i class="mk-pin mk-pin--fixed is-pending"></i>待確認</span></div>
+    <div class="lock-cover"><div><b>行車中已上鎖</b><p>開車時不看地圖。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
+  </div>
+
+  <input type="file" accept=".json,application/json" class="import-file" hidden>
+
+  <div id="update" hidden><span>夜梟有新版本</span><button type="button">立即更新</button></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="splash.js"></script>
+  <script src="data.js"></script>
   <script src="app.js"></script>
+  <script src="marks.js"></script>
 </body>
 </html>

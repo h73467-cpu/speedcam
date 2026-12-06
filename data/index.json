@@ -1,0 +1,262 @@
+{
+ "version": "4c5ce230a5f3",
+ "built": "2026-12-06 09:38",
+ "source": {
+  "name": "警政署 測速執法設置點",
+  "url": "https://data.gov.tw/dataset/7320",
+  "modified": "2026-12-05"
+ },
+ "files": {
+  "freeway": {
+   "name": "國道",
+   "hash": "1069e6bc2613",
+   "count": 169
+  },
+  "keelung": {
+   "name": "基隆市",
+   "hash": "be649dd417bc",
+   "count": 80
+  },
+  "taipei": {
+   "name": "臺北市",
+   "hash": "812cfa2b962d",
+   "count": 98
+  },
+  "newtaipei": {
+   "name": "新北市",
+   "hash": "89c442386a7e",
+   "count": 185
+  },
+  "taoyuan": {
+   "name": "桃園市",
+   "hash": "43f5d1810537",
+   "count": 164
+  },
+  "hsinchu-city": {
+   "name": "新竹市",
+   "hash": "cba6771ba86e",
+   "count": 71
+  },
+  "hsinchu": {
+   "name": "新竹縣",
+   "hash": "5eca76130810",
+   "count": 62
+  },
+  "miaoli": {
+   "name": "苗栗縣",
+   "hash": "5d33bc73b2aa",
+   "count": 67
+  },
+  "taichung": {
+   "name": "臺中市",
+   "hash": "dd2bb951d514",
+   "count": 192
+  },
+  "changhua": {
+   "name": "彰化縣",
+   "hash": "57d8564f4dcb",
+   "count": 95
+  },
+  "nantou": {
+   "name": "南投縣",
+   "hash": "c4e09da90e94",
+   "count": 29
+  },
+  "yunlin": {
+   "name": "雲林縣",
+   "hash": "185f42f11f92",
+   "count": 97
+  },
+  "chiayi-city": {
+   "name": "嘉義市",
+   "hash": "f1cec742d3bb",
+   "count": 13
+  },
+  "chiayi": {
+   "name": "嘉義縣",
+   "hash": "365bbbb2cec6",
+   "count": 26
+  },
+  "tainan": {
+   "name": "臺南市",
+   "hash": "709e3cb1e23f",
+   "count": 139
+  },
+  "kaohsiung": {
+   "name": "高雄市",
+   "hash": "d4d98067fba4",
+   "count": 128
+  },
+  "pingtung": {
+   "name": "屏東縣",
+   "hash": "59e37cbf59ce",
+   "count": 96
+  },
+  "yilan": {
+   "name": "宜蘭縣",
+   "hash": "171e078c4206",
+   "count": 76
+  },
+  "hualien": {
+   "name": "花蓮縣",
+   "hash": "e657f6acceb4",
+   "count": 37
+  },
+  "taitung": {
+   "name": "臺東縣",
+   "hash": "79a4b2cecdf3",
+   "count": 17
+  },
+  "penghu": {
+   "name": "澎湖縣",
+   "hash": "1147b77a60c2",
+   "count": 33
+  },
+  "kinmen": {
+   "name": "金門縣",
+   "hash": "d56eb6e83ac7",
+   "count": 37
+  }
+ },
+ "coverage": [
+  {
+   "name": "國道",
+   "slug": "freeway",
+   "fixed": 169,
+   "section": 0
+  },
+  {
+   "name": "基隆市",
+   "slug": "keelung",
+   "fixed": 80,
+   "section": 0
+  },
+  {
+   "name": "臺北市",
+   "slug": "taipei",
+   "fixed": 98,
+   "section": 0
+  },
+  {
+   "name": "新北市",
+   "slug": "newtaipei",
+   "fixed": 185,
+   "section": 14
+  },
+  {
+   "name": "桃園市",
+   "slug": "taoyuan",
+   "fixed": 164,
+   "section": 4
+  },
+  {
+   "name": "新竹市",
+   "slug": "hsinchu-city",
+   "fixed": 71,
+   "section": 0
+  },
+  {
+   "name": "新竹縣",
+   "slug": "hsinchu",
+   "fixed": 62,
+   "section": 2
+  },
+  {
+   "name": "苗栗縣",
+   "slug": "miaoli",
+   "fixed": 67,
+   "section": 4
+  },
+  {
+   "name": "臺中市",
+   "slug": "taichung",
+   "fixed": 192,
+   "section": 2
+  },
+  {
+   "name": "彰化縣",
+   "slug": "changhua",
+   "fixed": 95,
+   "section": 1
+  },
+  {
+   "name": "南投縣",
+   "slug": "nantou",
+   "fixed": 29,
+   "section": 1
+  },
+  {
+   "name": "雲林縣",
+   "slug": "yunlin",
+   "fixed": 97,
+   "section": 0
+  },
+  {
+   "name": "嘉義市",
+   "slug": "chiayi-city",
+   "fixed": 13,
+   "section": 0
+  },
+  {
+   "name": "嘉義縣",
+   "slug": "chiayi",
+   "fixed": 26,
+   "section": 0
+  },
+  {
+   "name": "臺南市",
+   "slug": "tainan",
+   "fixed": 139,
+   "section": 1
+  },
+  {
+   "name": "高雄市",
+   "slug": "kaohsiung",
+   "fixed": 128,
+   "section": 3
+  },
+  {
+   "name": "屏東縣",
+   "slug": "pingtung",
+   "fixed": 96,
+   "section": 3
+  },
+  {
+   "name": "宜蘭縣",
+   "slug": "yilan",
+   "fixed": 76,
+   "section": 4
+  },
+  {
+   "name": "花蓮縣",
+   "slug": "hualien",
+   "fixed": 37,
+   "section": 4
+  },
+  {
+   "name": "臺東縣",
+   "slug": "taitung",
+   "fixed": 17,
+   "section": 2
+  },
+  {
+   "name": "澎湖縣",
+   "slug": "penghu",
+   "fixed": 33,
+   "section": 0
+  },
+  {
+   "name": "金門縣",
+   "slug": "kinmen",
+   "fixed": 37,
+   "section": 2
+  },
+  {
+   "name": "連江縣",
+   "slug": "lienchiang",
+   "fixed": 0,
+   "section": 0
+  }
+ ],
+ "skipped": 0
+}

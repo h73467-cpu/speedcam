@@ -1,15 +1,17 @@
-// 夜梟 駕駛介面（雛型）
+// 夜梟 駕駛介面
+// GPS：真實車速＋警政署測速資料＋自建標記，依行進方向找出前方的測速點
 // 模擬行車：假的測速點，時間加速 4 倍，用來看畫面和提醒效果
-// GPS：真實車速，但還沒有測速資料
 (() => {
   "use strict";
+
+  const Data = window.NightOwlData;
 
   // ---------------- 設定 ----------------
   const SETTINGS_KEY = "nightowl.settings.v1";
   const MARKS_KEY = "nightowl.marks.v1";
 
   const SETTING_DEFS = [
-    // group, key, 標題, 說明, 預設
+    // group, key, 標題, 說明, 預設, 上層開關
     ["display", "showSpeed", "目前車速", "", true],
     ["display", "showLimit", "速限", "接近測速點時顯示", true],
     ["display", "showDistance", "下一個測速點距離", "", true],
@@ -20,11 +22,14 @@
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
+    ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
     ["alert", "beep", "警示音", "", true],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
+    ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
   ];
+  const VOLATILE = new Set(["passenger"]); // 不存起來，每次開 App 都回到預設
 
   const settings = loadSettings();
 
@@ -37,10 +42,13 @@
     try {
       Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
     } catch { /* 壞掉的設定就用預設值 */ }
+    for (const k of VOLATILE) s[k] = false;
     return s;
   }
   function saveSettings() {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    const out = { ...settings };
+    for (const k of VOLATILE) delete out[k];
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(out));
   }
 
   // ---------------- 元素 ----------------
@@ -52,9 +60,12 @@
     mode: $(".hud-mode"),
     speed: $(".hud-speed-num"),
     dist: $(".hud-dist-num"),
+    distLabel: $(".hud-dist-label"),
+    limitBox: $(".hud-limit"),
     limit: $(".hud-limit b"),
     start: $("#start"),
     settings: $("#settings"),
+    paused: $("#paused"),
     toast: $("#toast"),
   };
 
@@ -77,7 +88,7 @@
 
   // 只有值變了才寫入畫面，減少重繪
   function setText(node, text) {
-    if (node.textContent !== text) node.textContent = text;
+    if (node && node.textContent !== text) node.textContent = text;
   }
   function setHTML(node, html) {
     if (node.innerHTML !== html) node.innerHTML = html;
@@ -87,10 +98,13 @@
   const THRESHOLDS = [500, 300, 100];
   const state = {
     mode: null, // "demo" | "gps"
+    paused: false,
     speed: null, // km/h
     distance: null, // 公尺，到下一個測速點
     limit: null,
+    kind: "camera", // camera 測速照相 / section 區間測速 / mobile 移動式 / mine 自建
     alerted: new Set(), // 這個測速點已經提醒過的距離
+    tripStart: Date.now(),
   };
 
   function levelOf(d) {
@@ -101,6 +115,8 @@
     return 0;
   }
 
+  const KIND_LABEL = { camera: "測速照相", section: "區間測速", mobile: "移動式測速熱點", mine: "自建測速點" };
+
   function render() {
     const level = levelOf(state.distance);
     if (hud.dataset.level !== String(level)) hud.dataset.level = level;
@@ -110,17 +126,29 @@
     checkOverspeed(level);
 
     if (settings.showSpeed) setText(el.speed, state.speed == null ? "--" : String(Math.round(state.speed)));
-    if (settings.showLimit) setText(el.limit, state.limit == null ? "--" : String(state.limit));
+    if (settings.showLimit) {
+      setText(el.limit, state.limit == null ? "--" : String(state.limit));
+      el.limitBox.classList.toggle("is-empty", state.limit == null);
+    }
     if (settings.showDistance) {
       const d = state.distance;
       if (d == null) setHTML(el.dist, "--");
       else if (d >= 1000) setHTML(el.dist, `${(d / 1000).toFixed(1)}<small>km</small>`);
       else setHTML(el.dist, `${Math.max(0, Math.round(d / 10) * 10)}<small>m</small>`);
+      setText(el.distLabel, d == null ? (state.mode === "gps" ? distHint() : "下一個測速點") : KIND_LABEL[state.kind] || "下一個測速點");
     }
     if (settings.showClock) {
       const now = new Date();
       setText(el.clock, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
     }
+    document.body.classList.toggle("is-locked", isLocked());
+  }
+
+  function distHint() {
+    if (!Data.count()) return "還沒有測速資料";
+    if (!lastFix) return "等待 GPS 定位";
+    if (motion.heading == null) return "開始移動後判斷方向";
+    return "前方 1 公里內沒有測速點";
   }
 
   // 經過 500 / 300 / 100 公尺時各提醒一次
@@ -139,7 +167,7 @@
   function alertAt(meters) {
     if (settings.beep) beep(meters <= 100 ? 2 : 1);
     if (settings.vibrate && navigator.vibrate) navigator.vibrate(meters <= 100 ? [200, 100, 200] : 200);
-    if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit }));
+    if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind }));
   }
 
   // 接近測速點時超速：開始超速時播報，持續超速每 15 秒再提醒
@@ -192,28 +220,36 @@
     }
   }
   // ---------------- 語音風格 ----------------
+  const ZH_KIND = { camera: "測速照相", section: "區間測速", mobile: "移動式測速熱點", mine: "自建測速點" };
+  const EN_KIND = { camera: "Speed camera", section: "Average speed zone", mobile: "Mobile speed trap", mine: "Your marked camera" };
   const VOICE_STYLES = {
     normal: {
       lang: "zh-TW", pitch: 1, rate: 1.05,
-      camera: ({ m, limit }) => `前方 ${m} 公尺，測速照相${limit ? `，速限 ${limit}` : ""}`,
+      camera: ({ m, limit, kind = "camera" }) => `前方 ${m} 公尺，${ZH_KIND[kind]}${limit ? `，速限 ${limit}` : ""}`,
       over: ({ v }) => `您已經超速，車速 ${v} 公里`,
       marked: () => "已標記",
+      again: ({ n }) => `已再次確認，第 ${n} 次`,
       undone: () => "已取消",
+      paused: () => "已經停車五分鐘，夜梟暫停定位",
     },
     cute: {
       // 網頁只能用手機內建語音：挑女聲、音調調高、說慢一點
       lang: "zh-TW", pitch: 1.4, rate: 0.95, female: true,
-      camera: ({ m, limit }) => `親愛的～前方 ${m} 公尺有測速照相喔${limit ? `，速限 ${limit} 唷` : ""}`,
+      camera: ({ m, limit, kind = "camera" }) => `親愛的～前方 ${m} 公尺有${ZH_KIND[kind]}喔${limit ? `，速限 ${limit} 唷` : ""}`,
       over: ({ v }) => `親愛的～您已經超速了啦，車速 ${v} 公里，開慢一點嘛`,
       marked: () => "親愛的，幫你標記好了喔",
+      again: ({ n }) => `親愛的，這裡已經第 ${n} 次看到囉`,
       undone: () => "親愛的，已經取消囉",
+      paused: () => "親愛的，停車五分鐘了，夜梟先休息囉",
     },
     en: {
       lang: "en-US", pitch: 1, rate: 1,
-      camera: ({ m, limit }) => `Speed camera in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
+      camera: ({ m, limit, kind = "camera" }) => `${EN_KIND[kind]} in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
       over: ({ v }) => `You are speeding. Current speed ${v} kilometers per hour.`,
       marked: () => "Marked.",
+      again: ({ n }) => `Confirmed again. ${n} times.`,
       undone: () => "Cancelled.",
+      paused: () => "Parked for five minutes. Night Owl paused.",
     },
   };
   const style = () => VOICE_STYLES[settings.voiceStyle] || VOICE_STYLES.normal;
@@ -259,7 +295,7 @@
   // ---------------- 螢幕常亮 ----------------
   let wakeLock = null;
   async function syncWakeLock() {
-    const want = settings.wakeLock && state.mode && document.visibilityState === "visible";
+    const want = settings.wakeLock && state.mode && !state.paused && document.visibilityState === "visible";
     try {
       if (want && !wakeLock && "wakeLock" in navigator) {
         wakeLock = await navigator.wakeLock.request("screen");
@@ -280,6 +316,7 @@
   function newSimCamera() {
     state.distance = 900 + Math.random() * 1300;
     state.limit = LIMITS[Math.floor(Math.random() * LIMITS.length)];
+    state.kind = Math.random() < 0.15 ? "section" : "camera";
     state.alerted.clear();
     // 有時候會開快一點，看超速效果
     sim.target = state.limit + (Math.random() < 0.35 ? 8 + Math.random() * 10 : -12 + Math.random() * 10);
@@ -304,8 +341,143 @@
     }, 250);
   }
 
+  // ---------------- 幾何 ----------------
+  const rad = (x) => (x * Math.PI) / 180;
+  function distM(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const dLat = rad(lat2 - lat1);
+    const dLng = rad(lng2 - lng1);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const haversine = (a, b) => distM(a.latitude, a.longitude, b.latitude, b.longitude);
+  // 從 1 到 2 的方位角（0=北，順時針）
+  function bearing(lat1, lng1, lat2, lng2) {
+    const y = Math.sin(rad(lng2 - lng1)) * Math.cos(rad(lat2));
+    const x = Math.cos(rad(lat1)) * Math.sin(rad(lat2)) - Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(rad(lng2 - lng1));
+    return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  }
+  const angDiff = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  const DIR_NAMES = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
+  const dirName = (deg) => (deg == null ? "雙向" : "往" + DIR_NAMES[Math.round(deg / 45) % 8]);
+
+  // ---------------- 自建標記 ----------------
+  const MOBILE_DAYS = 30; // 移動式：最後一次看到後 30 天內才提醒
+  const DUP_RADIUS = 50;
+  let marksCache = null;
+
+  function loadMarks() {
+    if (marksCache) return marksCache;
+    let list;
+    try { list = JSON.parse(localStorage.getItem(MARKS_KEY) || "[]"); } catch { list = []; }
+    // 舊版模擬模式存下的標記沒有位置，直接丟掉
+    list = list.filter((m) => m.lat != null && m.lng != null).map((m) => ({
+      type: "fixed", count: 1, limit: null, note: "", confirmed: false,
+      ...m,
+      lastSeen: m.lastSeen || m.time,
+      dir: m.dir !== undefined ? m.dir : Number.isFinite(m.heading) ? Math.round(m.heading) : null,
+    }));
+    marksCache = list;
+    return list;
+  }
+  function saveMarks(list) {
+    marksCache = list;
+    localStorage.setItem(MARKS_KEY, JSON.stringify(list));
+  }
+  function markActive(m, now = Date.now()) {
+    return m.type !== "mobile" || now - new Date(m.lastSeen).getTime() < MOBILE_DAYS * 86400000;
+  }
+  function markCams() {
+    const now = Date.now();
+    return loadMarks().filter((m) => markActive(m, now)).map((m) => ({
+      id: "mark:" + m.id, lat: m.lat, lng: m.lng, limit: m.limit, dir: m.dir,
+      kind: m.type === "mobile" ? "mobile" : "mine",
+    }));
+  }
+
   // ---------------- GPS ----------------
   let lastFix = null;
+  let watchId = null;
+  const motion = { heading: null, anchor: null };
+  const alertMemory = new Map(); // 測速點 id → { set, at }：同一點不重複提醒
+  let targetId = null;
+
+  // 行進方向：車速夠快時用 GPS 給的方向，否則用移動超過 20 公尺的兩點自己算
+  function updateHeading(c, kmh) {
+    if (Number.isFinite(c.heading) && c.heading >= 0 && kmh != null && kmh >= 8) {
+      motion.heading = c.heading;
+      motion.anchor = c;
+      return;
+    }
+    if (!motion.anchor) { motion.anchor = c; return; }
+    if (haversine(motion.anchor, c) >= 20 && (c.accuracy == null || c.accuracy < 50)) {
+      motion.heading = bearing(motion.anchor.latitude, motion.anchor.longitude, c.latitude, c.longitude);
+      motion.anchor = c;
+    }
+  }
+
+  // 找前方最近、而且是拍我這個方向的測速點
+  const LOOK_AHEAD = 1200;
+  function findTarget(lat, lng, heading) {
+    if (heading == null) return null;
+    let best = null;
+    const list = Data.near(lat, lng, LOOK_AHEAD + 200).concat(markCams());
+    for (const c of list) {
+      const d = distM(lat, lng, c.lat, c.lng);
+      if (d > LOOK_AHEAD) continue;
+      // 接近時 GPS 誤差影響變大，角度放寬
+      const tol = d < 60 ? 75 : d < 200 ? 45 : 35;
+      if (angDiff(bearing(lat, lng, c.lat, c.lng), heading) > tol) continue;
+      // 測速點有拍攝方向：跟我的行進方向差太多（對向車道）就不提醒
+      if (c.dir != null && angDiff(heading, c.dir) > 60) continue;
+      if (!best || d < best.d) best = { cam: c, d };
+    }
+    return best;
+  }
+
+  function onFix(pos) {
+    setGps("ok");
+    const c = pos.coords;
+    let kmh = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
+    // 有些裝置不給速度，用兩次定位的距離自己算
+    if (kmh == null && lastFix) {
+      const sec = (pos.timestamp - lastFix.timestamp) / 1000;
+      if (sec > 0) kmh = (haversine(lastFix.coords, c) / sec) * 3.6;
+      if (kmh > 250) kmh = null; // GPS 跳點，不是真的車速
+    }
+    lastFix = pos;
+    state.speed = kmh == null ? null : kmh < 3 ? 0 : kmh;
+    updateHeading(c, kmh);
+    trackStill(state.speed);
+    retarget();
+  }
+
+  function retarget() {
+    if (!lastFix || state.paused) return;
+    const c = lastFix.coords;
+    const t = findTarget(c.latitude, c.longitude, motion.heading);
+    if (t) {
+      if (t.cam.id !== targetId) {
+        targetId = t.cam.id;
+        if (!alertMemory.has(targetId)) alertMemory.set(targetId, { set: new Set(), at: 0 });
+        state.alerted = alertMemory.get(targetId).set;
+      }
+      alertMemory.get(targetId).at = Date.now();
+      state.distance = t.d;
+      state.limit = t.cam.limit;
+      state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : "camera");
+      checkAlerts();
+    } else {
+      targetId = null;
+      state.distance = null;
+      state.limit = null;
+    }
+    // 10 分鐘沒再遇到的測速點，下次經過可以再提醒
+    const now = Date.now();
+    for (const [id, v] of alertMemory) if (now - v.at > 600000) alertMemory.delete(id);
+    render();
+  }
+
   function startGps() {
     state.distance = null;
     state.limit = null;
@@ -314,35 +486,14 @@
       toast("這台裝置不支援定位");
       return;
     }
-    navigator.geolocation.watchPosition(
-      (pos) => {
-        setGps("ok");
-        let kmh = pos.coords.speed != null && pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : null;
-        // 有些裝置不給速度，用兩次定位的距離自己算
-        if (kmh == null && lastFix) {
-          const sec = (pos.timestamp - lastFix.timestamp) / 1000;
-          if (sec > 0) kmh = (haversine(lastFix.coords, pos.coords) / sec) * 3.6;
-        }
-        lastFix = pos;
-        state.speed = kmh == null ? null : kmh < 3 ? 0 : kmh;
-        render();
-      },
+    watchId = navigator.geolocation.watchPosition(
+      onFix,
       (err) => {
         setGps("bad");
         toast(err.code === 1 ? "沒有定位權限，請到瀏覽器設定開啟" : "暫時抓不到 GPS 訊號");
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
     );
-    setInterval(render, 15000); // 時鐘
-  }
-
-  function haversine(a, b) {
-    const R = 6371000;
-    const rad = (x) => (x * Math.PI) / 180;
-    const dLat = rad(b.latitude - a.latitude);
-    const dLng = rad(b.longitude - a.longitude);
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(h));
   }
 
   function setGps(status) {
@@ -350,43 +501,120 @@
     el.gps.classList.toggle("is-bad", status === "bad");
   }
 
-  // ---------------- 一鍵標記（10 秒內可復原） ----------------
-  let undo = null; // { id, btn, timer, left }
+  // ---------------- 停車自動暫停 ----------------
+  const STILL_MS = 5 * 60 * 1000;
+  let stillSince = null;
+  function trackStill(kmh) {
+    if (kmh != null && kmh >= 5) stillSince = null;
+    else if (stillSince == null) stillSince = Date.now();
+  }
+  function checkPause() {
+    if (state.mode !== "gps" || state.paused || !settings.autoPause || stillSince == null) return;
+    if (Date.now() - stillSince >= STILL_MS) pauseGps();
+  }
+  function pauseGps() {
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    state.paused = true;
+    state.speed = null;
+    state.distance = null;
+    state.limit = null;
+    setGps("idle");
+    syncWakeLock();
+    render();
+    if (settings.voice) speak(phrase("paused"));
+    const n = tripMarks().length;
+    setText($(".paused-marks"), n ? `本趟標記了 ${n} 個點，要現在整理嗎？` : "");
+    $(".paused-review").hidden = !n;
+    el.paused.hidden = false;
+  }
+  function resumeGps() {
+    el.paused.hidden = true;
+    unlockAudio();
+    state.paused = false;
+    stillSince = null;
+    lastFix = null;
+    motion.anchor = null;
+    syncWakeLock();
+    startGps();
+    render();
+  }
+  const tripMarks = () => loadMarks().filter((m) => !m.confirmed && new Date(m.time).getTime() >= state.tripStart);
+  $(".paused-resume").addEventListener("click", resumeGps);
+  $(".paused-review").addEventListener("click", () => window.NightOwlMarks.openList({ onlyPending: true }));
 
-  function loadMarks() {
-    try { return JSON.parse(localStorage.getItem(MARKS_KEY) || "[]"); } catch { return []; }
+  // 每 5 秒：時鐘、停車檢查
+  setInterval(() => {
+    checkPause();
+    if (state.mode) render();
+  }, 5000);
+
+  // ---------------- 安全鎖 ----------------
+  // 行進中（GPS 車速超過 10 km/h）不能整理標記，乘客模式除外
+  function isLocked() {
+    return state.mode === "gps" && !state.paused && !settings.passenger && state.speed != null && state.speed > 10;
   }
-  function saveMarks(list) {
-    localStorage.setItem(MARKS_KEY, JSON.stringify(list));
-  }
+
+  // ---------------- 一鍵標記（10 秒內可復原） ----------------
+  let undo = null; // { btn, label, timer, left, restore }
 
   function onMarkButton(btn) {
     if (undo && undo.btn === btn) return doUndo();
     if (undo) endUndo();
 
-    const mark = {
-      id: Date.now().toString(36),
-      type: btn.dataset.type,
-      time: new Date().toISOString(),
-      speed: state.speed == null ? null : Math.round(state.speed),
-      lat: lastFix ? lastFix.coords.latitude : null,
-      lng: lastFix ? lastFix.coords.longitude : null,
-      heading: lastFix ? lastFix.coords.heading : null,
-      confirmed: false,
-      demo: state.mode === "demo",
-    };
-    const list = loadMarks();
-    list.push(mark);
-    saveMarks(list);
+    if (state.mode === "demo") {
+      flashOk();
+      if (settings.voice) speak(phrase("marked"));
+      toast("模擬行車不會儲存標記");
+      return;
+    }
+    if (!lastFix) {
+      toast("還沒有 GPS 位置，無法標記");
+      if (settings.beep) beep(3);
+      return;
+    }
 
-    hud.classList.remove("flash-ok");
-    void hud.offsetWidth; // 讓動畫可以重播
-    hud.classList.add("flash-ok");
-    if (settings.voice) speak(phrase("marked"));
-    else if (settings.beep) beep(1);
+    const c = lastFix.coords;
+    const dir = motion.heading == null ? null : Math.round(motion.heading);
+    const type = btn.dataset.type;
+    const list = loadMarks().slice();
+    const before = JSON.stringify(list);
+    const now = new Date().toISOString();
+
+    // 附近 50 公尺內、同方向已經有點：不新增，改成「再次確認」並累計次數
+    const dup = list.find((m) =>
+      distM(m.lat, m.lng, c.latitude, c.longitude) <= DUP_RADIUS &&
+      (m.dir == null || dir == null || angDiff(m.dir, dir) <= 45));
+    if (dup) {
+      dup.count = (dup.count || 1) + 1;
+      dup.lastSeen = now;
+      if (type === "mobile") dup.type = "mobile";
+      saveMarks(list);
+      if (settings.voice) speak(phrase("again", { n: dup.count }));
+    } else {
+      list.push({
+        id: Date.now().toString(36),
+        type,
+        time: now,
+        lastSeen: now,
+        count: 1,
+        speed: state.speed == null ? null : Math.round(state.speed),
+        lat: c.latitude,
+        lng: c.longitude,
+        heading: dir,
+        dir,
+        limit: null,
+        note: "",
+        confirmed: false,
+      });
+      saveMarks(list);
+      if (settings.voice) speak(phrase("marked"));
+    }
+    if (!settings.voice && settings.beep) beep(1);
+    flashOk();
 
     const label = btn.innerHTML;
-    undo = { id: mark.id, btn, label, left: 10, timer: null };
+    undo = { btn, label, left: 10, timer: null, restore: before };
     btn.classList.add("is-undo");
     const tick = () => {
       setHTML(btn, `<span>復原</span><small>${undo.left} 秒內可取消</small>`);
@@ -396,8 +624,15 @@
     undo.timer = setInterval(tick, 1000);
   }
 
+  function flashOk() {
+    hud.classList.remove("flash-ok");
+    void hud.offsetWidth; // 讓動畫可以重播
+    hud.classList.add("flash-ok");
+  }
+
   function doUndo() {
-    saveMarks(loadMarks().filter((m) => m.id !== undo.id));
+    marksCache = null;
+    localStorage.setItem(MARKS_KEY, undo.restore);
     endUndo();
     if (settings.voice) speak(phrase("undone"));
     toast("已取消標記");
@@ -435,7 +670,6 @@
       $(`.set-group[data-group="${group}"]`).appendChild(row);
     }
     refreshSubRows();
-    buildCoverage();
     document.querySelectorAll(".seg[data-setting]").forEach((seg) => {
       const key = seg.dataset.setting;
       seg.querySelectorAll("button").forEach((b) => {
@@ -448,6 +682,11 @@
       });
     });
     $(".set-try").addEventListener("click", () => playSample(true));
+  }
+  // 乘客模式也可以從標記頁打開，打開後讓設定頁的開關同步
+  function syncSwitch(key) {
+    const input = $(`.set-row[data-key="${key}"] input`);
+    if (input) input.checked = !!settings[key];
   }
 
   // 試聽：測速提醒，加上超速提醒（full 時）
@@ -462,78 +701,146 @@
     });
   }
 
-  // 雛型示意數字（不是真實資料）
-  const COVERAGE = [
-    ["基隆市", 38, 6, null, "2026-11-30"], ["臺北市", 142, 64, 2, "2026-12-01"],
-    ["新北市", 236, 51, 5, "2026-12-01"], ["桃園市", 188, 40, 3, "2026-11-29"],
-    ["新竹市", 41, 12, null, "2026-11-28"], ["新竹縣", 67, 9, 2, "2026-11-28"],
-    ["苗栗縣", 74, 14, 1, "2026-11-20"], ["臺中市", 215, 58, 4, "2026-12-01"],
-    ["彰化縣", 121, 22, 1, "2026-11-27"], ["南投縣", 83, "—", 2, "2026-11-15"],
-    ["雲林縣", 92, 11, null, "2026-11-26"], ["嘉義市", 29, 8, null, "2026-11-25"],
-    ["嘉義縣", 77, "—", 1, "2026-11-10"], ["臺南市", 198, 47, 3, "2026-11-30"],
-    ["高雄市", 241, 62, 4, "2026-12-01"], ["屏東縣", 104, 16, 2, "2026-11-22"],
-    ["宜蘭縣", 69, 13, 3, "2026-11-29"], ["花蓮縣", 52, 18, 3, "2026-11-28"],
-    ["臺東縣", 41, "—", "PDF", "2026-10-02"], ["澎湖縣", 18, 4, null, "2026-11-01"],
-    ["金門縣", 12, 6, 2, "2026-11-30"], ["連江縣", 3, "—", null, "2026-08-14"],
-  ];
-  function buildCoverage() {
-    const today = new Date();
-    const cell = (v) => {
-      if (v == null || v === "—") return `<span class="is-none">—</span>`;
-      if (typeof v === "string") return `<span class="is-warn">${v}無座標</span>`;
-      return `<span>${v}</span>`;
-    };
-    $(".cov-list").innerHTML = COVERAGE.map(([name, fixed, tech, section, date]) => {
-      const old = (today - new Date(date)) / 86400000 > 45;
-      return `<div class="cov-row"><span>${name}</span>${cell(fixed)}${cell(tech)}${cell(section)}
-        <span class="cov-date${old ? " is-old" : ""}">${date.slice(5).replace("-", "/")}${old ? " ⚠" : ""}</span></div>`;
-    }).join("");
+  // ---------------- 測速資料 ----------------
+  const fmtDate = (s) => (s ? s.slice(5).replace("-", "/") : "—");
+  function fmtTime(ms) {
+    const d = new Date(ms);
+    return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function refreshDataInfo() {
+    const meta = Data.meta();
+    const info = meta
+      ? `全國 ${Data.count()} 處・資料日期 ${fmtDate(meta.source.modified)}・最後檢查 ${fmtTime(meta.checked)}`
+      : "還沒有下載測速資料";
+    setText($(".data-info"), info);
+    setText($(".start-data"), meta
+      ? `已載入全國 ${Data.count()} 處測速點（資料日期 ${fmtDate(meta.source.modified)}）`
+      : "正在下載測速資料…");
+    buildCoverage(meta);
+  }
+
+  function buildCoverage(meta) {
+    if (!meta) { $(".cov-list").innerHTML = ""; return; }
+    const cell = (v) => (v ? `<span>${v}</span>` : `<span class="is-none">—</span>`);
+    $(".cov-list").innerHTML = meta.coverage.map((c) =>
+      `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.section)}</div>`
+    ).join("");
+  }
+
+  async function syncData({ silent = false } = {}) {
+    const btn = $(".set-check");
+    btn.disabled = true;
+    btn.textContent = "檢查中…";
+    try {
+      const r = await Data.sync();
+      if (r.updated) {
+        const diff = r.added || r.removed ? `：新增 ${r.added} 處、移除 ${r.removed} 處` : "";
+        toast(Data.meta() && (r.added || r.removed) ? `測速資料已更新${diff}` : `測速資料已更新（${Data.count()} 處）`);
+      } else if (!silent) {
+        toast("測速資料已是最新");
+      }
+    } catch (e) {
+      if (!silent) toast(Data.count() ? "沒有網路，先用手機裡的資料" : "下載失敗，請確認網路");
+      console.warn(e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "立即檢查更新";
+      refreshDataInfo();
+    }
+  }
+  $(".set-check").addEventListener("click", () => syncData());
+
+  function refreshMarkSummary() {
+    const list = loadMarks();
+    const pending = list.filter((m) => !m.confirmed).length;
+    setText($(".set-mark-sum"), list.length ? `${list.length} 個，其中 ${pending} 個待確認` : "還沒有標記");
   }
 
   function openSettings() {
-    setText($(".set-mark-count"), `${loadMarks().length} 個`);
+    refreshMarkSummary();
+    refreshDataInfo();
     el.settings.hidden = false;
   }
-  $(".hud-gear").addEventListener("click", openSettings);
+  $(".hud-set").addEventListener("click", openSettings);
+  $(".start-map").addEventListener("click", () => window.NightOwlMarks.openMap());
   $(".set-close").addEventListener("click", () => (el.settings.hidden = true));
-  $(".set-check").addEventListener("click", (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = "檢查中…";
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.textContent = "立即檢查更新";
-      const now = new Date();
-      setText($(".set-last-check"), `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}・已是最新（示意）`);
-      toast("資料已是最新（示意）");
-    }, 900);
+  $(".set-marks").addEventListener("click", () => window.NightOwlMarks.openList());
+  $(".set-map").addEventListener("click", () => window.NightOwlMarks.openMap());
+  $(".hud-map").addEventListener("click", () => {
+    if (isLocked()) return toast("行車中不能開地圖，停車後再看（或打開乘客模式）");
+    window.NightOwlMarks.openMap();
   });
 
   // ---------------- 提示 ----------------
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms = 2600) {
     el.toast.textContent = msg;
     el.toast.classList.add("is-show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.toast.classList.remove("is-show"), 2200);
+    toastTimer = setTimeout(() => el.toast.classList.remove("is-show"), ms);
   }
 
+  // ---------------- 更新提示（Service Worker） ----------------
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    const bar = $("#update");
+    let reloading = false;
+    const showUpdate = (worker) => {
+      bar.hidden = false;
+      bar.querySelector("button").onclick = () => worker.postMessage({ type: "skip-waiting" });
+    };
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const w = reg.installing;
+        w?.addEventListener("statechange", () => {
+          if (w.state === "installed" && navigator.serviceWorker.controller) showUpdate(w);
+        });
+      });
+      // 回到 App 時檢查有沒有新版
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
+    }).catch((e) => console.warn("Service Worker 註冊失敗", e));
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    });
+  }
+
+  // ---------------- 給標記／地圖頁用的介面 ----------------
+  window.NightOwl = {
+    settings, state, saveSettings, syncSwitch,
+    loadMarks, saveMarks, markActive, MOBILE_DAYS,
+    reloadMarks: () => { marksCache = null; },
+    lastPosition: () => (lastFix ? { lat: lastFix.coords.latitude, lng: lastFix.coords.longitude } : null),
+    isLocked, toast, speak, dirName, angDiff, distM,
+    onMarksChanged: () => { refreshMarkSummary(); if (state.mode === "gps") retarget(); },
+  };
+
   // ---------------- 開始 ----------------
-  el.start.querySelectorAll("button").forEach((btn) => {
+  el.start.querySelectorAll("button[data-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       unlockAudio();
       state.mode = btn.dataset.mode;
+      state.tripStart = Date.now();
       setText(el.mode, state.mode === "demo" ? "模擬行車" : "");
       el.start.hidden = true;
       syncWakeLock();
       if (state.mode === "demo") startDemo();
       else startGps();
+      render();
     });
   });
 
   buildSettings();
   applySettings();
   render();
+  Data.ready.then(() => {
+    refreshDataInfo();
+    syncData({ silent: Data.count() > 0 });
+  });
   (window.nightOwlSplashDone || Promise.resolve()).then(() => {
     el.start.hidden = false;
   });

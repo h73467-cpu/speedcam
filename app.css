@@ -1,4 +1,4 @@
-/* 夜梟 駕駛介面（雛型）
+/* 夜梟 駕駛介面
  * 純黑＋琥珀色單一色系；超速才用紅色。
  * 刻意不用圓形儀表、雷達掃描、紅圈速限標誌（和現有測速 App 區隔）
  */
@@ -84,6 +84,7 @@ body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
 .hud-gps b { font-weight: 500; }
 .hud-clock { font-variant-numeric: tabular-nums; }
 .hud-mode { margin-right: auto; }
+.hud-map { margin-right: 0 !important; }
 .hud-gear {
   width: 52px; height: 52px;
   display: grid; place-items: center;
@@ -192,6 +193,7 @@ body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
 .hud-limit b { font-size: calc(min(11vw, 6.5svh) * var(--s)); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 #hud[data-level="0"] .hud-limit { visibility: hidden; }
 #hud.is-over .hud-limit { border-color: var(--red); color: var(--red); }
+.hud-limit.is-empty { visibility: hidden; }
 
 /* ---------- 標記按鈕（佔畫面約 1/4，不用看也按得到） ---------- */
 .hud-mark {
@@ -242,8 +244,8 @@ body.mark-two .mark-btn--mobile { display: block; }
   .eye { width: min(12vh, 9vw); }
 }
 
-/* ================= 開始畫面 ================= */
-#start {
+/* ================= 開始畫面／暫停 ================= */
+#start, #paused {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -254,7 +256,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 }
 .start-card { width: min(100%, 420px); text-align: center; }
 .start-card h2 { margin: 0 0 8px; font-size: calc(28px * var(--s)); font-weight: 600; letter-spacing: 0.1em; }
-.start-card p { margin: 0 0 28px; color: var(--muted); font-size: calc(16px * var(--s)); }
+.start-card p { margin: 0 0 28px; line-height: 1.6; color: var(--muted); font-size: calc(16px * var(--s)); }
 .start-card button {
   display: block;
   width: 100%;
@@ -269,9 +271,12 @@ body.mark-two .mark-btn--mobile { display: block; }
 }
 .start-card button small { display: block; margin-top: 6px; font-size: calc(15px * var(--s)); font-weight: 400; color: var(--muted); }
 .start-card .start-primary { border-color: var(--amber-dim); color: var(--amber); }
+#paused { z-index: 55; background: #000; }
+.paused-marks { color: var(--amber) !important; }
+.paused-marks:empty { display: none; }
 
-/* ================= 設定 ================= */
-#settings {
+/* ================= 設定／標記／地圖（全畫面頁） ================= */
+.sheet {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -289,6 +294,14 @@ body.mark-two .mark-btn--mobile { display: block; }
   border-bottom: 1px solid var(--line);
 }
 .set-head h2 { margin: 0; font-size: calc(22px * var(--s)); letter-spacing: 0.1em; }
+#marks { z-index: 61; }
+#map { z-index: 62; }
+#editor { z-index: 63; }
+.set-head h2 { flex: 1; text-align: center; }
+.set-head h2:first-child { text-align: left; }
+.set-close--plain { background: none !important; color: var(--muted) !important; }
+.set-btns { display: inline-flex; gap: 8px; flex: 0 0 auto; }
+.set-btn:disabled { opacity: 0.5; }
 .set-close {
   padding: 10px 20px;
   border: 0; border-radius: 12px;
@@ -388,7 +401,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 .cov { font-size: calc(16px * var(--s)); font-variant-numeric: tabular-nums; }
 .cov-row {
   display: grid;
-  grid-template-columns: 3.4em 1fr 1fr 1fr 3.6em;
+  grid-template-columns: 1fr 5em 5em;
   align-items: center;
   gap: 6px;
   padding: 10px 0;
@@ -417,3 +430,138 @@ body.mark-two .mark-btn--mobile { display: block; }
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 #toast.is-show { opacity: 1; transform: translateX(-50%); }
+
+/* ================= 安全鎖 ================= */
+.lock-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.94);
+  text-align: center;
+}
+body.is-locked .lock-cover { display: grid; }
+.lock-cover b { font-size: calc(26px * var(--s)); color: var(--amber); letter-spacing: 0.1em; }
+.lock-cover p { color: var(--muted); font-size: calc(17px * var(--s)); line-height: 1.6; }
+
+/* ================= 自建標記 ================= */
+.marks-tabs { margin: 18px 0 8px; }
+.mk-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.mk-row.is-expired { opacity: 0.45; }
+.mk-type {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: calc(13px * var(--s));
+  font-weight: 700;
+  background: #13261a;
+  color: #7fd89a;
+}
+.mk-type--mobile { background: #1d1a33; color: #b4a8ff; }
+.mk-main { flex: 1; min-width: 0; font-size: calc(18px * var(--s)); }
+.mk-main b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-main small { display: block; margin-top: 4px; font-size: calc(14px * var(--s)); color: var(--muted); }
+.mk-state { flex: 0 0 auto; font-size: calc(14px * var(--s)); color: var(--amber); }
+
+.seg--grid { display: grid; grid-template-columns: repeat(5, 1fr); }
+.seg--grid button { min-height: 52px; padding: 0 2px; font-size: calc(16px * var(--s)); white-space: nowrap; }
+.map-bar h2 { font-size: calc(19px * var(--s)); }
+.ed-meta { margin: 18px 0 0; font-size: calc(15px * var(--s)); color: var(--muted); line-height: 1.6; }
+.ed-note {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid #2a2218;
+  border-radius: 12px;
+  background: #0b0906;
+  color: var(--text);
+  font: inherit;
+  font-size: calc(18px * var(--s));
+  resize: vertical;
+}
+.ed-note:focus { outline: none; border-color: var(--amber-mid); }
+.ed-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 26px; }
+.ed-delete { border-color: #6a2a22 !important; color: var(--red) !important; }
+
+/* ================= 地圖 ================= */
+.map-canvas { flex: 1; min-height: 0; background: #0b0b0b; }
+/* OpenStreetMap 底圖反轉成暗色，和純黑介面一致 */
+#map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(0.95) saturate(0.6); }
+#map .leaflet-container { background: #0b0b0b; font: inherit; }
+#map .leaflet-popup-content-wrapper, #map .leaflet-popup-tip { background: #15110b; color: var(--text); }
+#map .leaflet-popup-content { margin: 12px 14px; }
+#map .leaflet-control-attribution { background: rgba(0, 0, 0, 0.6); color: #888; }
+#map .leaflet-control-attribution a { color: #bbb; }
+#map .leaflet-bar a { background: #15110b; color: var(--amber); border-color: #2a2218; width: 40px; height: 40px; line-height: 40px; }
+.pop { display: flex; flex-direction: column; gap: 4px; font-size: 15px; min-width: 160px; }
+.pop b { font-size: 16px; }
+.pop small { color: var(--muted); }
+.pop .set-btn { margin-top: 8px; font-size: 15px; }
+.mk-pin {
+  display: block;
+  width: 22px; height: 22px;
+  margin: 4px;
+  border-radius: 6px;
+  border: 3px solid #0a0a0a;
+  background: #4cd07a;
+  box-shadow: 0 0 0 2px #4cd07a;
+  transform: rotate(45deg);
+}
+.mk-pin--mobile { background: #9b8bff; box-shadow: 0 0 0 2px #9b8bff; }
+.mk-pin.is-pending { background: #0a0a0a; }
+.mk-pin.is-expired { opacity: 0.4; }
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px calc(var(--safe-r) + 14px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 14px);
+  border-top: 1px solid var(--line);
+  font-size: calc(13px * var(--s));
+  color: var(--muted);
+}
+.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.map-legend i { display: inline-block; }
+.map-legend .mk-pin { width: 11px; height: 11px; margin: 2px; border-width: 2px; }
+.lg-gov, .lg-sec { width: 12px; height: 12px; border-radius: 50%; background: #ffb43a; }
+.lg-sec { background: #5a3c0e; box-shadow: inset 0 0 0 2px #ffe08a; }
+
+/* ================= 更新提示 ================= */
+#update {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--safe-t) + 10px);
+  z-index: 80;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 18px;
+  border: 1.5px solid var(--amber-dim);
+  border-radius: 14px;
+  background: #1a140c;
+  color: var(--text);
+  font-size: calc(16px * var(--s));
+  white-space: nowrap;
+}
+#update button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--amber);
+  color: #000;
+  font-weight: 700;
+  cursor: pointer;
+}
