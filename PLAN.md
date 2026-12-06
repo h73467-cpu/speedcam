@@ -284,3 +284,12 @@
 - 結果：新增科技執法 569 處、區間測速 74 處（含警政署標註的），全部資料約 370 KB
 - App：新類型「路口科技執法」，**150 m 前提醒一次**、不做超速提醒；設定可關（市區路口多）；地圖用青色小點
 - 區間測速目前只在起點提醒，還沒做區間平均速度
+
+### 雲端被擋的縣市與本機排程（2026-12-06）
+- GitHub Actions（國外主機）實測：**基隆、新竹市、新竹縣、高雄、屏東、臺東、澎湖**的網站擋國外連線；其餘 15 個來源和警政署資料雲端抓得到
+- 雲端每天照跑，抓不到的來源沿用 `data/_sources.json` 快取；每個來源記錄 `fetched`（最後成功日期）
+- 本機補抓：`scripts/update-local.ps1`（在 `%LOCALAPPDATA%\NightOwl\updater` 另外 clone，跑完自動 push，紀錄在 `%LOCALAPPDATA%\NightOwl\update.log`）
+- 每週排程：`scripts/install-schedule.ps1`（Windows 工作排程器「NightOwl 更新測速資料」，每週日 12:00，錯過會在下次開機補跑）；2026-12-06 已在目前這台電腦安裝並測試成功
+- 安全網：App 設定頁會列出超過 14 天沒更新的縣市
+
+**換電腦時**：裝好 git（登入 GitHub，能 push）和 uv → clone repo → 執行 `.\scripts\install-schedule.ps1` → `Start-ScheduledTask -TaskName 'NightOwl 更新測速資料'` 測試一次。舊電腦可用 `.\scripts\install-schedule.ps1 -Remove` 移除

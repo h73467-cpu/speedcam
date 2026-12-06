@@ -39,6 +39,9 @@ function Invoke-Git {
 try {
     $script:Git = Find-Tool "git" @("$env:ProgramFiles\Git\cmd\git.exe")
     $Uv = Find-Tool "uv" @("$env:USERPROFILE\scoop\shims\uv.exe", "$env:USERPROFILE\.local\bin\uv.exe", "$env:USERPROFILE\.cargo\bin\uv.exe")
+    # 排程環境的主控台預設是 Big5，不設定的話 Python 的中文輸出會變亂碼
+    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+    $OutputEncoding = [System.Text.Encoding]::UTF8
     $env:PYTHONIOENCODING = "utf-8"
     $env:PYTHONUNBUFFERED = "1"
 
