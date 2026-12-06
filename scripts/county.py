@@ -237,6 +237,7 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
     new_cache = {}
     status = []
     start = time.time()
+    dead_hosts: set[str] = set()  # 這次執行連不上的網站，剩下的網址直接跳過
     for key, slug, kind, how, res_pat in SOURCES:
         rows, info, err = None, None, ""
         t0 = time.time()
@@ -252,10 +253,16 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
                     continue
                 if fmt.upper() in ("XML", "RDF", "PDF", "XLSX", "ODS"):
                     continue
+                host = re.sub(r"^https?://([^/]+).*", r"", url)
+                if host in dead_hosts:
+                    err = f"{host} 連不上"
+                    continue
                 try:
                     table = to_table(fetch(url, SOURCE_TIMEOUT))
                 except Exception as e:
-                    err = str(e)[:80]
+                    err = f"{host} {str(e)[:60]}"
+                    if "HTTP Error" not in str(e):
+                        dead_hosts.add(host)
                     continue
                 if not table:
                     continue
