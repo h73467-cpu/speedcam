@@ -25,6 +25,7 @@
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
+    ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，150 公尺前提醒一次；市區太吵可以關掉", true],
     ["alert", "beep", "警示音", "", true],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
     ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
@@ -96,13 +97,14 @@
 
   // ---------------- 行車狀態 ----------------
   const THRESHOLDS = [500, 300, 100];
+  const TECH_THRESHOLDS = [150]; // 科技執法多在市區路口，只提醒一次
   const state = {
     mode: null, // "demo" | "gps"
     paused: false,
     speed: null, // km/h
     distance: null, // 公尺，到下一個測速點
     limit: null,
-    kind: "camera", // camera 測速照相 / section 區間測速 / mobile 移動式 / mine 自建
+    kind: "camera", // camera 測速照相 / section 區間測速 / tech 科技執法 / mobile 移動式 / mine 自建
     alerted: new Set(), // 這個測速點已經提醒過的距離
     tripStart: Date.now(),
   };
@@ -115,7 +117,7 @@
     return 0;
   }
 
-  const KIND_LABEL = { camera: "測速照相", section: "區間測速", mobile: "移動式測速熱點", mine: "自建測速點" };
+  const KIND_LABEL = { camera: "測速照相", section: "區間測速", tech: "路口科技執法", mobile: "移動式測速熱點", mine: "自建測速點" };
 
   function render() {
     const level = levelOf(state.distance);
@@ -154,10 +156,11 @@
   // 經過 500 / 300 / 100 公尺時各提醒一次
   function checkAlerts() {
     if (state.distance == null) return;
-    for (const t of THRESHOLDS) {
+    const list = state.kind === "tech" ? TECH_THRESHOLDS : THRESHOLDS;
+    for (const t of list) {
       if (state.distance <= t && !state.alerted.has(t)) {
         // 一次跳過好幾個門檻時，只提醒最近的那個
-        THRESHOLDS.filter((x) => x >= t).forEach((x) => state.alerted.add(x));
+        list.filter((x) => x >= t).forEach((x) => state.alerted.add(x));
         alertAt(t);
         break;
       }
@@ -220,8 +223,8 @@
     }
   }
   // ---------------- 語音風格 ----------------
-  const ZH_KIND = { camera: "測速照相", section: "區間測速", mobile: "移動式測速熱點", mine: "自建測速點" };
-  const EN_KIND = { camera: "Speed camera", section: "Average speed zone", mobile: "Mobile speed trap", mine: "Your marked camera" };
+  const ZH_KIND = { camera: "測速照相", section: "區間測速", tech: "路口科技執法", mobile: "移動式測速熱點", mine: "自建測速點" };
+  const EN_KIND = { camera: "Speed camera", section: "Average speed zone", tech: "Traffic enforcement camera", mobile: "Mobile speed trap", mine: "Your marked camera" };
   const VOICE_STYLES = {
     normal: {
       lang: "zh-TW", pitch: 1, rate: 1.05,
@@ -425,6 +428,7 @@
     for (const c of list) {
       const d = distM(lat, lng, c.lat, c.lng);
       if (d > LOOK_AHEAD) continue;
+      if (c.flags & 4 && !settings.techAlert) continue;
       // 接近時 GPS 誤差影響變大，角度放寬
       const tol = d < 60 ? 75 : d < 200 ? 45 : 35;
       if (angDiff(bearing(lat, lng, c.lat, c.lng), heading) > tol) continue;
@@ -464,8 +468,8 @@
       }
       alertMemory.get(targetId).at = Date.now();
       state.distance = t.d;
-      state.limit = t.cam.limit;
-      state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : "camera");
+      state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : t.cam.flags & 4 ? "tech" : "camera");
+      state.limit = state.kind === "tech" ? null : t.cam.limit; // 科技執法不測速，不做超速提醒
       checkAlerts();
     } else {
       targetId = null;
@@ -724,7 +728,7 @@
     if (!meta) { $(".cov-list").innerHTML = ""; return; }
     const cell = (v) => (v ? `<span>${v}</span>` : `<span class="is-none">—</span>`);
     $(".cov-list").innerHTML = meta.coverage.map((c) =>
-      `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.section)}</div>`
+      `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.tech)}${cell(c.section)}</div>`
     ).join("");
   }
 

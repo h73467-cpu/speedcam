@@ -3,13 +3,17 @@
 # ///
 """夜梟：下載警政署「測速執法設置點」並轉成 App 用的格式。
 
-輸出：
-  data/index.json      目錄（每個分檔的版本 hash、筆數、各縣市涵蓋狀況）
-  data/<slug>.json     按縣市分檔（國道另成一檔 freeway）
+再併入各縣市的科技執法／區間測速資料（scripts/county.py）。
 
-每筆測速點：[lat, lng, limit, dir, flags, addr]
+輸出：
+  data/index.json      目錄（每個分檔的版本 hash、筆數、各縣市涵蓋狀況、各來源狀態）
+  data/<slug>.json     按縣市分檔（國道另成一檔 freeway）
+  data/_sources.json   縣市資料快取（抓不到時沿用；App 不會下載）
+
+每筆：[lat, lng, limit, dir, flags, addr, note]
   dir   ：被拍攝車輛的行進方位角（0=北 90=東 180=南 270=西），null = 雙向或看不出方向
-  flags ：1 = 區間測速，2 = 兼闖紅燈
+  flags ：1 = 區間測速，2 = 兼闖紅燈，4 = 科技執法（不測速），8 = 縣市資料
+  note  ：取締項目（縣市資料才有）
 
 用法：uv run scripts/build_data.py [--csv 本機檔案]
 只用標準函式庫，GitHub Actions 每天執行一次。
@@ -26,6 +30,9 @@ import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import county  # noqa: E402
 
 DATASET_ID = 7320  # data.gov.tw 測速執法設置點
 META_URL = f"https://data.gov.tw/api/v2/rest/dataset/{DATASET_ID}"
@@ -93,8 +100,8 @@ def parse_direct(text: str) -> tuple[int | None, int]:
 
 
 def fetch(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "nightowl-data-bot"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (nightowl-data-bot)"})
+    with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()
 
 
@@ -123,6 +130,7 @@ def group_of(row: dict) -> str | None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", help="改用本機 CSV（測試用）")
+    ap.add_argument("--no-county", action="store_true", help="不抓縣市資料，只用快取")
     args = ap.parse_args()
 
     text, modified = load_source(args.csv)
@@ -155,6 +163,24 @@ def main() -> int:
         return 1
 
     OUT.mkdir(exist_ok=True)
+    cache_path = OUT / "_sources.json"
+    cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+    print("縣市資料：")
+    if args.no_county:
+        extra = {}
+        for key, slug, *_ in county.SOURCES:
+            extra.setdefault(slug, []).extend(cache.get(key, {}).get("rows", []))
+        new_cache, status = cache, []
+    else:
+        extra, new_cache, status = county.collect(fetch, parse_direct, cache)
+    for slug, rows in extra.items():
+        groups[slug] = county.merge(groups.get(slug, []), rows)
+    for slug in groups:  # 統一成 7 欄
+        groups[slug] = [r + [""] if len(r) == 6 else r for r in groups[slug]]
+    cache_body = json.dumps(new_cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    if not cache_path.exists() or cache_path.read_text(encoding="utf-8") != cache_body:
+        cache_path.write_text(cache_body, encoding="utf-8")
+
     old = {}
     if (OUT / "index.json").exists():
         old = json.loads((OUT / "index.json").read_text(encoding="utf-8")).get("files", {})
@@ -162,9 +188,10 @@ def main() -> int:
     files = {}
     coverage = []
     for name, slug in [FREEWAY] + CITIES:
-        cams = sorted(groups.get(slug, []))
-        section = sum(1 for c in cams if c[4] & 1)
-        coverage.append({"name": name, "slug": slug, "fixed": len(cams), "section": section})
+        cams = sorted(groups.get(slug, []), key=lambda c: (c[0], c[1], c[4]))
+        section = sum(1 for c in cams if c[4] & county.F_SECTION)
+        tech = sum(1 for c in cams if c[4] & county.F_TECH)
+        coverage.append({"name": name, "slug": slug, "fixed": len(cams) - section - tech, "section": section, "tech": tech})
         if not cams:
             continue
         body = json.dumps(cams, ensure_ascii=False, separators=(",", ":"))
@@ -186,6 +213,7 @@ def main() -> int:
         "source": {"name": "警政署 測速執法設置點", "url": f"https://data.gov.tw/dataset/{DATASET_ID}", "modified": modified},
         "files": files,
         "coverage": coverage,
+        "sources": status or json.loads((OUT / "index.json").read_text(encoding="utf-8")).get("sources", []) if (OUT / "index.json").exists() else status,
         "skipped": skipped,
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")

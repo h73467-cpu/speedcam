@@ -249,8 +249,9 @@ window.NightOwlMarks = (() => {
   }
 
   function camPopup(c) {
-    const tags = [c.flags & 1 ? "區間測速" : "", c.flags & 2 ? "兼闖紅燈" : ""].filter(Boolean).join("・");
-    return `<div class="pop"><b>${esc(c.addr)}</b><span>${c.limit ? `速限 ${c.limit}・` : ""}${App.dirName(c.dir)}${tags ? `・${tags}` : ""}</span><small>警政署資料</small></div>`;
+    const tags = [c.flags & 1 ? "區間測速" : "", c.flags & 4 ? "科技執法" : "", c.flags & 2 ? "兼闖紅燈" : ""].filter(Boolean).join("・");
+    const limit = c.limit && !(c.flags & 4) ? `速限 ${c.limit}・` : "";
+    return `<div class="pop"><b>${esc(c.addr)}</b><span>${limit}${App.dirName(c.dir)}${tags ? `・${tags}` : ""}</span>${c.note ? `<span>取締：${esc(c.note)}</span>` : ""}<small>${c.flags & 8 ? "縣市警察局資料" : "警政署資料"}</small></div>`;
   }
 
   function buildMap() {
@@ -268,10 +269,11 @@ window.NightOwlMarks = (() => {
     const renderer = L.canvas({ padding: 0.3 });
     const gov = L.layerGroup().addTo(map);
     for (const c of Data.all()) {
+      const tech = c.flags & 4;
       L.circleMarker([c.lat, c.lng], {
-        renderer, radius: 6, weight: 2,
-        color: c.flags & 1 ? "#ffe08a" : "#ffb43a",
-        fillColor: c.flags & 1 ? "#5a3c0e" : "#ffb43a",
+        renderer, radius: tech ? 5 : 6, weight: 2,
+        color: tech ? "#4fc3d9" : c.flags & 1 ? "#ffe08a" : "#ffb43a",
+        fillColor: tech ? "#4fc3d9" : c.flags & 1 ? "#5a3c0e" : "#ffb43a",
         fillOpacity: 0.9,
       }).bindPopup(() => camPopup(c)).addTo(gov);
     }

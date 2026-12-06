@@ -401,7 +401,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 .cov { font-size: calc(16px * var(--s)); font-variant-numeric: tabular-nums; }
 .cov-row {
   display: grid;
-  grid-template-columns: 1fr 5em 5em;
+  grid-template-columns: 1fr 3.6em 3.6em 3.6em;
   align-items: center;
   gap: 6px;
   padding: 10px 0;
@@ -537,6 +537,7 @@ body.is-locked .lock-cover { display: grid; }
 .map-legend .mk-pin { width: 11px; height: 11px; margin: 2px; border-width: 2px; }
 .lg-gov, .lg-sec { width: 12px; height: 12px; border-radius: 50%; background: #ffb43a; }
 .lg-sec { background: #5a3c0e; box-shadow: inset 0 0 0 2px #ffe08a; }
+.lg-tech { width: 10px; height: 10px; border-radius: 50%; background: #4fc3d9; }
 
 /* ================= 更新提示 ================= */
 #update {

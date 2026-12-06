@@ -33,7 +33,8 @@ window.NightOwlData = (() => {
   const del = (k) => tx("readwrite", (s) => s.delete(k));
 
   // ---------------- 測速點與分格 ----------------
-  // 每筆：{ id, lat, lng, limit, dir, flags, addr, slug }
+  // 每筆：{ id, lat, lng, limit, dir, flags, addr, note, slug }
+  // flags：1 區間測速、2 兼闖紅燈、4 科技執法（不測速）、8 縣市資料
   // 全台切成約 2 公里的格子，每次只比對附近幾格
   const CELL = 0.02;
   let meta = null; // 目前手機上的 index.json
@@ -45,8 +46,8 @@ window.NightOwlData = (() => {
     cams = [];
     grid = new Map();
     for (const [slug, rows] of Object.entries(files)) {
-      rows.forEach(([lat, lng, limit, dir, flags, addr], n) => {
-        const c = { id: `${slug}:${lat},${lng}`, lat, lng, limit, dir, flags, addr, slug, n };
+      rows.forEach(([lat, lng, limit, dir, flags, addr, note], n) => {
+        const c = { id: `${slug}:${lat},${lng}:${dir}`, lat, lng, limit, dir, flags, addr, note, slug, n };
         cams.push(c);
         const k = cellKey(Math.floor(lat / CELL), Math.floor(lng / CELL));
         if (!grid.has(k)) grid.set(k, []);
@@ -108,7 +109,7 @@ window.NightOwlData = (() => {
         if (!r.ok) throw new Error(slug + " " + r.status);
         rows = await r.json();
         const before = new Set(cams.filter((c) => c.slug === slug).map((c) => c.id));
-        const after = new Set(rows.map(([lat, lng]) => `${slug}:${lat},${lng}`));
+        const after = new Set(rows.map(([lat, lng, , dir]) => `${slug}:${lat},${lng}:${dir}`));
         if (meta) {
           result.added += [...after].filter((x) => !before.has(x)).length;
           result.removed += [...before].filter((x) => !after.has(x)).length;
