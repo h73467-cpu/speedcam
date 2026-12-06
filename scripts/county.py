@@ -276,6 +276,8 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
         elif catalog and not over:
             err = "找不到資料集"
         stale = rows is None
+        today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 8 * 3600))
+        fetched = today if not stale else cache.get(key, {}).get("fetched")
         if stale and key in cache:
             rows, info = cache[key]["rows"], cache[key]["info"]
         if rows is None:
@@ -287,11 +289,11 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
             if k not in seen:
                 seen.add(k)
                 uniq.append(r)
-        new_cache[key] = {"info": info, "rows": uniq}
+        new_cache[key] = {"info": info, "rows": uniq, "fetched": fetched}
         by_slug.setdefault(slug, []).extend(uniq)
+        # 最後成功抓到的日期：App 用來提醒「這個縣市多久沒更新」
         status.append({"key": key, "county": COUNTY_NAME[slug], "kind": kind, "count": len(uniq),
-                       "dataset": info["id"] if info else None, "modified": info["modified"] if info else None,
-                       "stale": stale, "error": err if stale else ""})
+                       "dataset": info["id"] if info else None, "fetched": fetched})
         print(f"  {key:18} {len(uniq):4} 筆 {time.time() - t0:4.0f} 秒 {'（沿用上次）' if stale else ''}{err if stale else ''}", flush=True)
     return by_slug, new_cache, status
 

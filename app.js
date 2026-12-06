@@ -724,8 +724,20 @@
     buildCoverage(meta);
   }
 
+  const STALE_DAYS = 14;
   function buildCoverage(meta) {
     if (!meta) { $(".cov-list").innerHTML = ""; return; }
+    // 縣市資料超過 14 天沒抓到新的（電腦排程沒跑、換電腦忘記設定）就提醒
+    const oldest = {};
+    for (const s of meta.sources || []) {
+      if (s.fetched && (!oldest[s.county] || s.fetched < oldest[s.county])) oldest[s.county] = s.fetched;
+    }
+    const stale = Object.entries(oldest).filter(([, d]) => (Date.now() - new Date(d + "T00:00:00+08:00")) / 86400000 > STALE_DAYS);
+    const warn = $(".cov-stale");
+    warn.hidden = !stale.length;
+    warn.textContent = stale.length
+      ? `⚠ 這些縣市的科技執法／區間資料超過 ${STALE_DAYS} 天沒更新：${stale.map(([c, d]) => `${c}（${fmtDate(d)}）`).join("、")}。請在電腦上執行 scripts/update-local.ps1，或確認每週排程有在跑。`
+      : "";
     const cell = (v) => (v ? `<span>${v}</span>` : `<span class="is-none">—</span>`);
     $(".cov-list").innerHTML = meta.coverage.map((c) =>
       `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.tech)}${cell(c.section)}</div>`

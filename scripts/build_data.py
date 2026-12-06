@@ -203,6 +203,12 @@ def main() -> int:
     for gone in old.keys() - files.keys():
         (OUT / f"{gone}.json").unlink(missing_ok=True)
 
+    old_sources = json.loads((OUT / "index.json").read_text(encoding="utf-8")).get("sources", []) if (OUT / "index.json").exists() else []
+    if not status:  # --no-county：沿用原本的來源狀態
+        status = old_sources
+    if status != old_sources:
+        changed.add("sources")
+
     if not changed and (OUT / "index.json").exists():
         print("資料沒有變動")
         return 0
@@ -213,7 +219,7 @@ def main() -> int:
         "source": {"name": "警政署 測速執法設置點", "url": f"https://data.gov.tw/dataset/{DATASET_ID}", "modified": modified},
         "files": files,
         "coverage": coverage,
-        "sources": status or json.loads((OUT / "index.json").read_text(encoding="utf-8")).get("sources", []) if (OUT / "index.json").exists() else status,
+        "sources": status,
         "skipped": skipped,
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")

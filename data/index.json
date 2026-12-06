@@ -1,10 +1,10 @@
 {
  "version": "a130f12d2d22",
- "built": "2026-12-06 10:23",
+ "built": "2026-12-06 15:13",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
-  "modified": "2026-12-05"
+  "modified": "2026-12-06"
  },
  "files": {
   "freeway": {
@@ -288,9 +288,7 @@
    "kind": "tech",
    "count": 45,
    "dataset": "178159",
-   "modified": "2026-07-23",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "keelung-sec",
@@ -298,9 +296,7 @@
    "kind": "section",
    "count": 3,
    "dataset": "178159",
-   "modified": "2026-07-23",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "taipei-tech",
@@ -308,9 +304,7 @@
    "kind": "tech",
    "count": 79,
    "dataset": "135957",
-   "modified": "2026-10-13",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "newtaipei-sec",
@@ -318,9 +312,7 @@
    "kind": "section",
    "count": 25,
    "dataset": "126156",
-   "modified": "2026-08-11",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "taoyuan-tech",
@@ -328,9 +320,7 @@
    "kind": "tech",
    "count": 138,
    "dataset": "178168",
-   "modified": "2026-11-27",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "hsinchu-city-tech",
@@ -338,9 +328,7 @@
    "kind": "tech",
    "count": 31,
    "dataset": "178144",
-   "modified": "2026-09-07",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "hsinchu-tech",
@@ -348,9 +336,7 @@
    "kind": "tech",
    "count": 20,
    "dataset": "109336",
-   "modified": "2026-08-10",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "hsinchu-sec",
@@ -358,9 +344,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "172950",
-   "modified": "2026-08-10",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "miaoli-tech",
@@ -368,9 +352,7 @@
    "kind": "tech",
    "count": 17,
    "dataset": "172178",
-   "modified": "2026-08-24",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "miaoli-sec",
@@ -378,9 +360,7 @@
    "kind": "section",
    "count": 13,
    "dataset": "178412",
-   "modified": "2026-08-26",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "taichung-tech",
@@ -388,9 +368,7 @@
    "kind": "tech",
    "count": 73,
    "dataset": "170673",
-   "modified": "2026-08-10",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "changhua-tech",
@@ -398,9 +376,7 @@
    "kind": "tech",
    "count": 57,
    "dataset": "172905",
-   "modified": "2026-07-23",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "changhua-sec",
@@ -408,9 +384,7 @@
    "kind": "section",
    "count": 1,
    "dataset": "178161",
-   "modified": "2026-09-01",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "nantou-sec",
@@ -418,9 +392,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "171261",
-   "modified": "2026-07-28",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "yunlin-tech",
@@ -428,9 +400,7 @@
    "kind": "tech",
    "count": 22,
    "dataset": "178357",
-   "modified": "2026-08-17",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kaohsiung-cross",
@@ -438,9 +408,7 @@
    "kind": "tech",
    "count": 90,
    "dataset": "176561",
-   "modified": "2026-10-29",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kaohsiung-ped",
@@ -448,9 +416,7 @@
    "kind": "tech",
    "count": 28,
    "dataset": "176555",
-   "modified": "2026-10-29",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kaohsiung-traffic",
@@ -458,9 +424,7 @@
    "kind": "tech",
    "count": 12,
    "dataset": "176558",
-   "modified": "2026-10-29",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kaohsiung-lrt",
@@ -468,9 +432,7 @@
    "kind": "tech",
    "count": 78,
    "dataset": "176560",
-   "modified": "2026-10-29",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kaohsiung-sec",
@@ -478,9 +440,7 @@
    "kind": "section",
    "count": 6,
    "dataset": "176559",
-   "modified": "2026-10-29",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "pingtung-tech",
@@ -488,9 +448,7 @@
    "kind": "tech",
    "count": 12,
    "dataset": "159972",
-   "modified": "2026-10-21",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "taitung-tech",
@@ -498,9 +456,7 @@
    "kind": "tech",
    "count": 34,
    "dataset": "179389",
-   "modified": "2026-11-28",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "penghu-tech",
@@ -508,9 +464,7 @@
    "kind": "tech",
    "count": 4,
    "dataset": "172940",
-   "modified": "2026-08-12",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kinmen-tech",
@@ -518,9 +472,7 @@
    "kind": "tech",
    "count": 9,
    "dataset": "178121",
-   "modified": "2026-07-28",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "kinmen-sec",
@@ -528,9 +480,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "178120",
-   "modified": "2026-08-27",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   },
   {
    "key": "freeway-red",
@@ -538,9 +488,7 @@
    "kind": "tech",
    "count": 10,
    "dataset": "100856",
-   "modified": "2025-11-28",
-   "stale": false,
-   "error": ""
+   "fetched": "2026-12-06"
   }
  ],
  "skipped": 0
