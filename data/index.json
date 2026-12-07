@@ -1,6 +1,6 @@
 {
  "version": "a130f12d2d22",
- "built": "2026-12-06 15:13",
+ "built": "2026-12-07 10:02",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
@@ -304,7 +304,7 @@
    "kind": "tech",
    "count": 79,
    "dataset": "135957",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "newtaipei-sec",
@@ -312,7 +312,7 @@
    "kind": "section",
    "count": 25,
    "dataset": "126156",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "taoyuan-tech",
@@ -320,7 +320,7 @@
    "kind": "tech",
    "count": 138,
    "dataset": "178168",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "hsinchu-city-tech",
@@ -352,7 +352,7 @@
    "kind": "tech",
    "count": 17,
    "dataset": "172178",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "miaoli-sec",
@@ -360,7 +360,7 @@
    "kind": "section",
    "count": 13,
    "dataset": "178412",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "taichung-tech",
@@ -368,7 +368,7 @@
    "kind": "tech",
    "count": 73,
    "dataset": "170673",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "changhua-tech",
@@ -376,7 +376,7 @@
    "kind": "tech",
    "count": 57,
    "dataset": "172905",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "changhua-sec",
@@ -384,7 +384,7 @@
    "kind": "section",
    "count": 1,
    "dataset": "178161",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "nantou-sec",
@@ -392,7 +392,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "171261",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "yunlin-tech",
@@ -400,7 +400,7 @@
    "kind": "tech",
    "count": 22,
    "dataset": "178357",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kaohsiung-cross",
@@ -472,7 +472,7 @@
    "kind": "tech",
    "count": 9,
    "dataset": "178121",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kinmen-sec",
@@ -480,7 +480,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "178120",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "freeway-red",
@@ -488,7 +488,7 @@
    "kind": "tech",
    "count": 10,
    "dataset": "100856",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   }
  ],
  "skipped": 0
