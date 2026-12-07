@@ -20,6 +20,7 @@
     ["display", "showGps", "GPS 狀態", "", true],
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
+    ["display", "showPark", "停車按鈕", "常駐在行車畫面：下車前按一下記下停車位置，離開車子後變成「找車」", true],
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
@@ -123,6 +124,7 @@
   const KIND_LABEL = { camera: "測速照相", section: "區間測速", tech: "路口科技執法", mobile: "移動式測速熱點", mine: "自建測速點" };
 
   function render() {
+    window.NightOwlPark?.hud();
     const level = levelOf(state.distance);
     if (hud.dataset.level !== String(level)) hud.dataset.level = level;
 
@@ -900,7 +902,7 @@
     settings, state, saveSettings, syncSwitch,
     loadMarks, saveMarks, markActive, MOBILE_DAYS,
     reloadMarks: () => { marksCache = null; },
-    lastPosition: () => (lastFix ? { lat: lastFix.coords.latitude, lng: lastFix.coords.longitude } : null),
+    lastPosition: () => (lastFix ? { lat: lastFix.coords.latitude, lng: lastFix.coords.longitude, acc: lastFix.coords.accuracy, at: lastFix.timestamp } : null),
     isLocked, toast, speak, dirName, angDiff, distM,
     onMarksChanged: () => { refreshMarkSummary(); if (state.mode === "gps") retarget(); },
   };

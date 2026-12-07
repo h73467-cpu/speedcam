@@ -67,6 +67,8 @@
       </div>
     </section>
 
+    <button class="hud-park" type="button" data-show="showPark"><b>P</b><span class="hud-park-text">記下停車位置</span></button>
+
     <section class="hud-mark" data-show="showMark">
       <button class="mark-btn" type="button" data-type="fixed"><span>＋ 標記</span></button>
       <button class="mark-btn mark-btn--mobile" type="button" data-type="mobile"><span>＋ 移動式</span></button>
@@ -78,10 +80,10 @@
     <div class="start-card">
       <h2>開始行車</h2>
       <p class="start-data">讀取測速資料…</p>
+      <button type="button" class="start-park park-find" hidden><b class="park-p">P</b>找我的車<small>停車位置</small></button>
       <button type="button" data-mode="gps" class="start-primary">使用 GPS<small>真實車速・接近測速點語音提醒</small></button>
       <button type="button" data-mode="demo">模擬行車<small>假資料・時間加速 4 倍，看畫面和提醒效果</small></button>
       <button type="button" class="start-map">先看地圖<small>停車時規劃、整理自建標記</small></button>
-      <button type="button" class="start-park park-find" hidden>找我的車<small>停車位置</small></button>
     </div>
   </div>
 
@@ -158,7 +160,7 @@
       <div class="set-group">
         <div class="set-row"><span>停車位置<small class="set-park-sum">還沒有記下</small></span><span class="set-btns"><button type="button" class="set-btn park-save">記下這裡</button><button type="button" class="set-btn park-find" hidden>找車</button></span></div>
       </div>
-      <p class="set-note">行車中停車超過 5 分鐘自動暫停時，也會自動記下停車位置。找車時畫的是直線方向，不是沿著馬路的路線；上方箭頭會跟著手機朝向轉，告訴你往左還是往右。</p>
+      <p class="set-note">行車畫面的「P」按鈕：下車前按一下記下位置；之後離開車子，同一顆按鈕會變成「找車」（可在「畫面顯示 → 停車按鈕」關掉）。行車中停車超過 5 分鐘自動暫停時，也會自動記下停車位置。找車時畫的是直線方向，不是沿著馬路的路線；上方箭頭會跟著手機朝向轉，告訴你往左還是往右。</p>
 
       <h3>測速資料</h3>
       <div class="set-group">

@@ -16,11 +16,13 @@ window.NightOwlPark = (() => {
     const p = { lat: pos.lat, lng: pos.lng, acc: pos.acc ?? null, time: new Date().toISOString(), how };
     try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* 存不下就算了 */ }
     refreshEntry();
+    hud();
     return p;
   }
   function clear() {
     try { localStorage.removeItem(KEY); } catch { /* */ }
     refreshEntry();
+    hud();
   }
 
   // ---------------- 數學 ----------------
@@ -236,6 +238,7 @@ window.NightOwlPark = (() => {
     const done = (p) => {
       save(p, "manual");
       App.toast(`已記下停車位置${p.acc ? `（誤差約 ${Math.round(p.acc)} 公尺）` : ""}`);
+      hud();
     };
     if (!("geolocation" in navigator)) return App.toast("這支手機不能定位");
     App.toast("定位中…", 8000);
@@ -249,6 +252,39 @@ window.NightOwlPark = (() => {
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 },
     );
   }
+
+  // ---------------- 行車畫面的「P」按鈕 ----------------
+  // 沒記過 → 記下停車位置；剛記下（還在車旁）→ 已記下；離開車子 40 公尺以上而且沒在開車 → 找車
+  const NEAR_M = 40;
+  function hudMode() {
+    const car = get();
+    if (!car) return { mode: "save", text: "記下停車位置" };
+    const pos = App.lastPosition();
+    const speed = App.state.speed;
+    if (pos && speed != null && speed >= 10) return { mode: "save", text: "記下停車位置" }; // 開車中：下次停車再記
+    const d = pos ? distM(pos, car) : null;
+    if (d == null || d < NEAR_M) return { mode: "saved", text: `已記下 ✓ ${ago(car.time)}・再按更新` };
+    return { mode: "find", text: `找車・${fmtDist(d)}` };
+  }
+  function hud() {
+    const btn = $(".hud-park");
+    if (!btn) return;
+    const m = hudMode();
+    btn.dataset.mode = m.mode;
+    setText($(".hud-park-text"), m.text);
+  }
+  $(".hud-park").addEventListener("click", () => {
+    const m = hudMode();
+    if (m.mode === "find") return open();
+    const pos = App.lastPosition();
+    // GPS 剛更新過（30 秒內）就直接用，下車時不用等定位
+    if (pos && Date.now() - (pos.at || 0) < 30000) {
+      save(pos, "manual");
+      App.toast("已記下停車位置，回來時按「P 找車」");
+      App.speak?.("已記下停車位置");
+      hud();
+    } else saveHere();
+  });
 
   // 開始畫面、設定頁的入口
   function refreshEntry() {
@@ -275,7 +311,8 @@ window.NightOwlPark = (() => {
   document.querySelectorAll(".park-find").forEach((b) => b.addEventListener("click", open));
   document.querySelectorAll(".park-save").forEach((b) => b.addEventListener("click", saveHere));
   refreshEntry();
+  hud();
   setInterval(() => { if (!sheet.hidden) draw(); else refreshEntry(); }, 30000);
 
-  return { save, open, get };
+  return { save, open, get, hud };
 })();
