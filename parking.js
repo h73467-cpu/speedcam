@@ -12,6 +12,20 @@ window.NightOwlPark = (() => {
   const get = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
   };
+  // 記下之後又開過車（drove）→ 這筆已經過期：不再顯示「找車」，下次停車按 P 就是記新的
+  const current = () => {
+    const car = get();
+    return car && !car.drove ? car : null;
+  };
+  const DRIVE_KMH = 15; // GPS 偶爾會飄，用 15 km/h 才算開車
+  function checkDrove() {
+    const car = get();
+    const speed = App.state.speed;
+    if (!car || car.drove || App.state.mode !== "gps" || speed == null || speed < DRIVE_KMH) return;
+    car.drove = true;
+    try { localStorage.setItem(KEY, JSON.stringify(car)); } catch { /* */ }
+    refreshEntry();
+  }
   function save(pos, how = "manual") {
     const p = { lat: pos.lat, lng: pos.lng, acc: pos.acc ?? null, time: new Date().toISOString(), how };
     try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* 存不下就算了 */ }
@@ -142,7 +156,7 @@ window.NightOwlPark = (() => {
 
   function draw() {
     if (sheet.hidden) return;
-    const car = get();
+    const car = current();
     if (!car) return;
     const L = window.L;
     // 上方指示
@@ -210,7 +224,7 @@ window.NightOwlPark = (() => {
   document.querySelector(".park-arrow").innerHTML = ARROW_SVG;
 
   async function open() {
-    if (!get()) return App.toast("還沒有記下停車位置");
+    if (!current()) return App.toast("還沒有記下停車位置");
     sheet.hidden = false;
     fitted = false;
     setText($(".park-status"), "");
@@ -257,7 +271,8 @@ window.NightOwlPark = (() => {
   // 沒記過 → 記下停車位置；剛記下（還在車旁）→ 已記下；離開車子 40 公尺以上而且沒在開車 → 找車
   const NEAR_M = 40;
   function hudMode() {
-    const car = get();
+    checkDrove();
+    const car = current();
     if (!car) return { mode: "save", text: "記下停車位置" };
     const pos = App.lastPosition();
     const speed = App.state.speed;
@@ -288,9 +303,11 @@ window.NightOwlPark = (() => {
 
   // 開始畫面、設定頁的入口
   function refreshEntry() {
-    const car = get();
+    const car = current();
     document.querySelectorAll(".park-find").forEach((b) => (b.hidden = !car));
-    setText($(".set-park-sum"), car ? `${car.how === "auto" ? "停車時自動記下" : "記下"}於 ${ago(car.time)}` : "還沒有記下");
+    const old = get();
+    setText($(".set-park-sum"), car ? `${car.how === "auto" ? "停車時自動記下" : "記下"}於 ${ago(car.time)}`
+      : old ? "上次記的位置之後開過車，已過期" : "還沒有記下");
     const s = $(".start-park small");
     if (s && car) setText(s, `${ago(car.time)}記下的停車位置`);
   }
@@ -314,5 +331,5 @@ window.NightOwlPark = (() => {
   hud();
   setInterval(() => { if (!sheet.hidden) draw(); else refreshEntry(); }, 30000);
 
-  return { save, open, get, hud };
+  return { save, open, get: current, hud };
 })();
