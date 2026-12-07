@@ -109,6 +109,7 @@
     distance: null, // 公尺，到下一個測速點
     limit: null,
     kind: "camera", // camera 測速照相 / section 區間測速 / tech 科技執法 / mobile 移動式 / mine 自建
+    road: null, // 要講出來的道路類型：freeway / expressway / road（平面），null 不講
     alerted: new Set(), // 這個測速點已經提醒過的距離
     tripStart: Date.now(),
   };
@@ -122,6 +123,14 @@
   }
 
   const KIND_LABEL = { camera: "測速照相", section: "區間測速", tech: "路口科技執法", mobile: "移動式測速熱點", mine: "自建測速點" };
+  const ROAD_LABEL = { freeway: "高速公路", expressway: "快速道路", road: "平面道路" };
+  // 高架上下、平行道路分不出你在哪條路，所以講出測速點在哪種路上：
+  // 高速公路、快速道路的點一律講；平面道路的點只有你開得快（≥70，可能在高架或快速道路上）才講
+  const FAST_KMH = 70;
+  function roadToSay(cam) {
+    if (!cam.road || cam.road === "road" && !(state.speed >= FAST_KMH)) return null;
+    return cam.road;
+  }
 
   function render() {
     window.NightOwlPark?.hud();
@@ -142,7 +151,7 @@
       if (d == null) setHTML(el.dist, "--");
       else if (d >= 1000) setHTML(el.dist, `${(d / 1000).toFixed(1)}<small>km</small>`);
       else setHTML(el.dist, `${Math.max(0, Math.round(d / 10) * 10)}<small>m</small>`);
-      setText(el.distLabel, d == null ? (state.mode === "gps" ? distHint() : "下一個測速點") : KIND_LABEL[state.kind] || "下一個測速點");
+      setText(el.distLabel, d == null ? (state.mode === "gps" ? distHint() : "下一個測速點") : (state.road ? ROAD_LABEL[state.road] + "・" : "") + (KIND_LABEL[state.kind] || "測速點"));
     }
     if (settings.showClock) {
       const now = new Date();
@@ -180,7 +189,7 @@
     if (owl && meters >= 500) return playOwl("slow");
     if (owl && meters >= 300) return playOwl("fast");
     if (settings.beep) beep(meters <= 100 ? 2 : 1);
-    if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind }));
+    if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind, road: state.road }));
   }
 
   // 通過測速點：有提醒過、而且曾經靠近到 80 公尺內，才算真的通過（避免方向誤判時亂報）
@@ -285,11 +294,12 @@
   }
   // ---------------- 語音風格 ----------------
   const ZH_KIND = { camera: "測速照相", section: "區間測速", tech: "路口科技執法", mobile: "移動式測速熱點", mine: "自建測速點" };
+  const EN_ROAD = { freeway: "Freeway", expressway: "Expressway", road: "Surface road" };
   const EN_KIND = { camera: "Speed camera", section: "Average speed zone", tech: "Traffic enforcement camera", mobile: "Mobile speed trap", mine: "Your marked camera" };
   const VOICE_STYLES = {
     normal: {
       lang: "zh-TW", pitch: 1, rate: 1.05,
-      camera: ({ m, limit, kind = "camera" }) => `前方 ${m} 公尺，${ZH_KIND[kind]}${limit ? `，速限 ${limit}` : ""}`,
+      camera: ({ m, limit, kind = "camera", road }) => `前方 ${m} 公尺，${road ? ROAD_LABEL[road] : ""}${ZH_KIND[kind]}${limit ? `，速限 ${limit}` : ""}`,
       over: ({ v }) => `您已經超速，車速 ${v} 公里`,
       marked: () => "已標記",
       again: ({ n }) => `已再次確認，第 ${n} 次`,
@@ -299,7 +309,7 @@
     },
     en: {
       lang: "en-US", pitch: 1, rate: 1,
-      camera: ({ m, limit, kind = "camera" }) => `${EN_KIND[kind]} in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
+      camera: ({ m, limit, kind = "camera", road }) => `${road ? EN_ROAD[road] + " " + EN_KIND[kind].toLowerCase() : EN_KIND[kind]} in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
       over: ({ v }) => `You are speeding. Current speed ${v} kilometers per hour.`,
       marked: () => "Marked.",
       again: ({ n }) => `Confirmed again. ${n} times.`,
@@ -367,6 +377,7 @@
     state.distance = 900 + Math.random() * 1300;
     state.limit = LIMITS[Math.floor(Math.random() * LIMITS.length)];
     state.kind = Math.random() < 0.15 ? "section" : "camera";
+    state.road = state.limit >= 90 ? "expressway" : null; // 示範道路類型播報
     state.alerted.clear();
     // 有時候會開快一點，看超速效果
     sim.target = state.limit + (Math.random() < 0.35 ? 8 + Math.random() * 10 : -12 + Math.random() * 10);
@@ -523,6 +534,8 @@
       state.distance = t.d;
       state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : t.cam.flags & 4 ? "tech" : "camera");
       state.limit = state.kind === "tech" ? null : t.cam.limit; // 科技執法不測速，不做超速提醒
+      // 第一次鎖定這個點時決定要不要講道路類型，之後不變（避免減速時說法前後不一）
+      if (!passing || passing.id !== targetId) state.road = roadToSay(t.cam);
       if (!passing) passing = { id: targetId, kind: state.kind, minD: t.d };
       passing.minD = Math.min(passing.minD, t.d);
       checkAlerts();
@@ -530,6 +543,7 @@
       targetId = null;
       state.distance = null;
       state.limit = null;
+      state.road = null;
     }
     // 10 分鐘沒再遇到的測速點，下次經過可以再提醒
     const now = Date.now();

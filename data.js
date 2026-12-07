@@ -33,10 +33,23 @@ window.NightOwlData = (() => {
   const del = (k) => tx("readwrite", (s) => s.delete(k));
 
   // ---------------- 測速點與分格 ----------------
-  // 每筆：{ id, lat, lng, limit, dir, flags, addr, note, slug }
+  // 每筆：{ id, lat, lng, limit, dir, flags, addr, note, slug, road }
   // flags：1 區間測速、2 兼闖紅燈、4 科技執法（不測速）、8 縣市資料
   // 全台切成約 2 公里的格子，每次只比對附近幾格
   const CELL = 0.02;
+
+  // 道路類型：freeway 高速公路 / expressway 快速道路 / road 平面道路
+  // 橋上橋下、平行道路分不出是哪條路，語音就說出測速點在哪種路上，讓駕駛自己判斷
+  const EXPRESS_RE = /快速(道路|公路)|高架|台6[1-8](?!\d)|台7[2468](?!\d)|台8[2468](?!\d)/;
+  // 路口、匝道口、高架下、便道、平面車道：其實在地面上
+  const GROUND_RE = /與|路口|街口|巷口|與.*口|、.*口|匝道口|下匝道|入口|下方|高架下|道下|橋下|橋墩|便道|平面|機慢車|快速路([一二三四五六七八九十\d]+段|口)/;
+  function roadType(slug, addr, flags) {
+    if (slug === "freeway") return "freeway";
+    const a = String(addr || "").replace(/臺/g, "台");
+    if (flags & 4 || GROUND_RE.test(a)) return "road";
+    if (/國道|高速公路/.test(a)) return "freeway";
+    return EXPRESS_RE.test(a) ? "expressway" : "road";
+  }
   let meta = null; // 目前手機上的 index.json
   let cams = [];
   let grid = new Map();
@@ -47,7 +60,7 @@ window.NightOwlData = (() => {
     grid = new Map();
     for (const [slug, rows] of Object.entries(files)) {
       rows.forEach(([lat, lng, limit, dir, flags, addr, note], n) => {
-        const c = { id: `${slug}:${lat},${lng}:${dir}`, lat, lng, limit, dir, flags, addr, note, slug, n };
+        const c = { id: `${slug}:${lat},${lng}:${dir}`, lat, lng, limit, dir, flags, addr, note, slug, n, road: roadType(slug, addr, flags) };
         cams.push(c);
         const k = cellKey(Math.floor(lat / CELL), Math.floor(lng / CELL));
         if (!grid.has(k)) grid.set(k, []);
