@@ -567,3 +567,13 @@ body.is-locked .lock-cover { display: grid; }
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 分享標記 */
+.share-qr { margin: 16px auto 0; width: min(80vw, 320px); }
+.share-qr:empty { display: none; }
+.share-qr svg { display: block; width: 100%; height: auto; border-radius: 12px; background: #fff; }
+.share-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.share-btns .set-btn { flex: 1 1 0; }
+.recv-what { font-size: calc(19px * var(--s)); line-height: 1.6; }
+#share { z-index: 64; }
+#receive { z-index: 65; }

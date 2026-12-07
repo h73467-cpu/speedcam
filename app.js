@@ -38,7 +38,7 @@
   function loadSettings() {
     const s = {
       textSize: "l", // 文字大小：m 標準 / l 大 / xl 特大
-      voiceStyle: "normal", // 語音風格：normal 標準 / cute 親愛的 / en 英文
+      voiceStyle: "normal", // 語音風格：normal 標準 / en 英文
       alertSound: "owl", // 提醒聲音：owl 台灣錄音 / owl2 印度錄音（仿台灣叫法）：500、300 公尺叫聲＋100 公尺語音；voice 全部語音
     };
     for (const [, key, , , def] of SETTING_DEFS) s[key] = def;
@@ -46,6 +46,7 @@
       Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
     } catch { /* 壞掉的設定就用預設值 */ }
     for (const k of VOLATILE) s[k] = false;
+    if (s.voiceStyle === "cute") s.voiceStyle = "normal"; // 「親愛的」已拿掉
     return s;
   }
   function saveSettings() {
@@ -294,17 +295,6 @@
       passed: ({ kind }) => (kind === "section" ? "已進入區間測速，請保持速限" : kind === "tech" ? "已通過路口" : `已通過${ZH_KIND[kind]}`),
       paused: () => "已經停車五分鐘，夜梟暫停定位",
     },
-    cute: {
-      // 網頁只能用手機內建語音：挑女聲、音調調高、說慢一點
-      lang: "zh-TW", pitch: 1.4, rate: 0.95, female: true,
-      camera: ({ m, limit, kind = "camera" }) => `親愛的～前方 ${m} 公尺有${ZH_KIND[kind]}喔${limit ? `，速限 ${limit} 唷` : ""}`,
-      over: ({ v }) => `親愛的～您已經超速了啦，車速 ${v} 公里，開慢一點嘛`,
-      marked: () => "親愛的，幫你標記好了喔",
-      again: ({ n }) => `親愛的，這裡已經第 ${n} 次看到囉`,
-      undone: () => "親愛的，已經取消囉",
-      passed: ({ kind }) => (kind === "section" ? "親愛的，進入區間測速了，要保持速限喔" : kind === "tech" ? "親愛的，已經通過路口囉" : `親愛的，已經通過${ZH_KIND[kind]}囉`),
-      paused: () => "親愛的，停車五分鐘了，夜梟先休息囉",
-    },
     en: {
       lang: "en-US", pitch: 1, rate: 1,
       camera: ({ m, limit, kind = "camera" }) => `${EN_KIND[kind]} in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
@@ -319,10 +309,6 @@
   const style = () => VOICE_STYLES[settings.voiceStyle] || VOICE_STYLES.normal;
   const phrase = (key, args = {}) => style()[key](args);
 
-  // 已知的女聲名稱（iPhone 美佳、Windows 曉臻／涵涵、Google 等）
-  const FEMALE_RE = /mei-?jia|美佳|hsiao|曉|hanhan|涵涵|yating|雅婷|tingting|婷婷|sin-?ji|samantha|female|女/i;
-  const MALE_RE = /zhiwei|志偉|yunjhe|male|男/i;
-
   function pickVoice() {
     if (!("speechSynthesis" in window)) return null;
     const st = style();
@@ -332,9 +318,6 @@
     let list = all.filter((v) => v.lang.replace("_", "-").toLowerCase() === want);
     if (!list.length) list = all.filter((v) => v.lang.toLowerCase().startsWith(base));
     if (!list.length) return null;
-    if (st.female) {
-      return list.find((v) => FEMALE_RE.test(v.name)) || list.find((v) => !MALE_RE.test(v.name)) || list[0];
-    }
     return list.find((v) => v.localService) || list[0];
   }
   if ("speechSynthesis" in window) {

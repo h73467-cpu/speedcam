@@ -131,7 +131,6 @@
       <h3>語音風格</h3>
       <div class="seg" role="radiogroup" aria-label="語音風格" data-setting="voiceStyle">
         <button type="button" role="radio" data-value="normal">標準</button>
-        <button type="button" role="radio" data-value="cute">親愛的</button>
         <button type="button" role="radio" data-value="en">English</button>
       </div>
       <div class="set-group">
@@ -140,7 +139,6 @@
           <button type="button" class="set-btn set-try">▶ 試聽</button>
         </div>
       </div>
-      <p class="set-note">「親愛的」是用手機內建的女聲，把音調調高、說慢一點，效果會因手機而不同。</p>
 
       <h3>安全</h3>
       <div class="set-group" data-group="safety"></div>
@@ -150,7 +148,8 @@
       <div class="set-group">
         <div class="set-row"><span>本機標記<small class="set-mark-sum">還沒有標記</small></span><button type="button" class="set-btn set-marks">整理標記</button></div>
         <div class="set-row"><span>地圖<small>看全部測速點、點地圖新增、拖曳修正位置</small></span><button type="button" class="set-btn set-map">開啟地圖</button></div>
-        <div class="set-row"><span>備份<small>匯出成檔案，換手機或給家人時匯入</small></span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
+        <div class="set-row"><span>分享給家人<small>產生連結或 QR Code，對方打開就能加入</small></span><span class="set-btns"><button type="button" class="set-btn do-share">分享</button><button type="button" class="set-btn do-paste">貼上分享碼</button></span></div>
+        <div class="set-row"><span>備份<small>匯出成檔案，換手機時匯入</small></span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
       </div>
 
       <h3>測速資料</h3>
@@ -192,6 +191,7 @@
       <p class="set-note">沒整理也沒關係，待確認的點一樣會提醒。點一下可以補上類型、速限、方向，或到地圖上拖曳修正位置。</p>
       <div class="set-group">
         <div class="set-row"><span>地圖<small>點地圖空白處也可以新增</small></span><button type="button" class="set-btn marks-map">開啟地圖</button></div>
+        <div class="set-row"><span>分享給家人<small>產生連結或 QR Code，對方打開就能加入</small></span><span class="set-btns"><button type="button" class="set-btn do-share">分享</button><button type="button" class="set-btn do-paste">貼上分享碼</button></span></div>
         <div class="set-row"><span>備份</span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
       </div>
     </div>
@@ -224,6 +224,46 @@
     <div class="lock-cover"><div><b>行車中已上鎖</b><p>開車時不看地圖。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
   </div>
 
+  <!-- 分享標記 -->
+  <div id="share" class="sheet" hidden>
+    <div class="set-head">
+      <h2>分享測速點</h2>
+      <button type="button" class="set-close share-close">完成</button>
+    </div>
+    <div class="set-body">
+      <p class="set-note share-what"></p>
+      <div class="share-qr"></div>
+      <p class="set-warn share-toolong" hidden>點太多，QR Code 放不下，請用「傳送連結」。</p>
+      <div class="share-btns">
+        <button type="button" class="set-btn share-send">傳送連結</button>
+        <button type="button" class="set-btn share-copy">複製連結</button>
+      </div>
+      <p class="set-note">讓家人用手機相機掃 QR Code，或用 LINE 傳連結給他們，打開就會問要不要加入。同一個點重複分享不會重複加入。</p>
+      <p class="set-note">iPhone：掃描後會在 Safari 打開。如果家人用的是加到主畫面的夜梟，請他在 Safari 按「複製分享碼」，再到主畫面夜梟的「設定 → 貼上分享碼」。</p>
+      <p class="set-note">分享內容只放在連結裡，不會上傳到任何伺服器。</p>
+    </div>
+    <div class="lock-cover"><div><b>行車中已上鎖</b><p>停車後再分享。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
+  </div>
+
+  <!-- 收到分享 -->
+  <div id="receive" class="sheet" hidden>
+    <div class="set-head">
+      <h2>收到測速點</h2>
+    </div>
+    <div class="set-body">
+      <p class="recv-what"></p>
+      <div class="share-btns">
+        <button type="button" class="set-btn recv-add">加入</button>
+        <button type="button" class="set-btn recv-cancel">不要</button>
+      </div>
+      <div class="recv-ios" hidden>
+        <p class="set-warn">你是用 Safari 打開的。如果平常用的是加到主畫面的夜梟，在這裡加入的點不會出現在那邊。</p>
+        <p class="set-note">請按「複製分享碼」，再打開主畫面的夜梟，到「設定 → 自建標記 → 貼上分享碼」。</p>
+        <div class="share-btns"><button type="button" class="set-btn recv-copy">複製分享碼</button></div>
+      </div>
+    </div>
+  </div>
+
   <input type="file" accept=".json,application/json" class="import-file" hidden>
 
   <div id="update" hidden><span>夜梟有新版本</span><button type="button">立即更新</button></div>
@@ -233,5 +273,6 @@
   <script src="data.js"></script>
   <script src="app.js"></script>
   <script src="marks.js"></script>
+  <script src="share.js"></script>
 </body>
 </html>

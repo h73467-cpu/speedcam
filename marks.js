@@ -1,5 +1,5 @@
 // 夜梟 自建標記：停車後整理清單、編輯、地圖（Leaflet + OpenStreetMap）、匯出／匯入
-// 對外：window.NightOwlMarks = { openList, openEditor, openMap }
+// 對外：window.NightOwlMarks = { openList, openEditor, openMap, merge, refresh }
 window.NightOwlMarks = (() => {
   "use strict";
 
@@ -105,6 +105,7 @@ window.NightOwlMarks = (() => {
       <textarea class="ed-note" rows="2" maxlength="80" placeholder="例：橋下、學校前">${esc(m.note)}</textarea>
       <div class="ed-actions">
         <button type="button" class="set-btn ed-locate">在地圖上修正位置</button>
+        <button type="button" class="set-btn ed-share">分享這個點</button>
         <button type="button" class="set-btn ed-delete">刪除</button>
       </div>`;
   }
@@ -131,6 +132,9 @@ window.NightOwlMarks = (() => {
       const id = editing.id;
       closeEditor();
       openMap({ focus: id });
+    } else if (e.target.closest(".ed-share")) {
+      saveEditing(false);
+      window.NightOwlShare?.open([editing.id]);
     } else if (e.target.closest(".ed-delete")) {
       if (!confirm("刪除這個標記？")) return;
       App.saveMarks(App.loadMarks().filter((m) => m.id !== editing.id));
@@ -184,26 +188,49 @@ window.NightOwlMarks = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
+  // 把收到的標記（匯入檔案、分享連結）合併進本機
+  // 同一個編號：留下最後看到時間較新的；編號不同但 50 公尺內同方向：當成同一點，只更新時間與次數
+  const seenAt = (m) => m.lastSeen || m.time || "";
+  function merge(incoming) {
+    const list = App.loadMarks().slice();
+    const byId = new Map(list.map((m, i) => [m.id, i]));
+    let added = 0, updated = 0, same = 0;
+    for (const m of incoming) {
+      if (!m || !m.id || !Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue;
+      if (byId.has(m.id)) {
+        const i = byId.get(m.id);
+        if (seenAt(m) > seenAt(list[i])) { list[i] = m; updated++; } else same++;
+        continue;
+      }
+      const near = list.find((x) => App.distM(x.lat, x.lng, m.lat, m.lng) <= 50 &&
+        (x.dir == null || m.dir == null || App.angDiff(x.dir, m.dir) <= 45));
+      if (near) {
+        if (seenAt(m) > seenAt(near)) {
+          near.lastSeen = seenAt(m);
+          if (m.type === "mobile") near.type = "mobile";
+          updated++;
+        } else same++;
+        if (near.limit == null && m.limit != null) near.limit = m.limit;
+        if (!near.note && m.note) near.note = m.note;
+        continue;
+      }
+      list.push(m);
+      byId.set(m.id, list.length - 1);
+      added++;
+    }
+    App.saveMarks(list);
+    App.reloadMarks(); // 重新從儲存讀一次，讓舊格式欄位補齊
+    changed();
+    return { added, updated, same };
+  }
+
   async function importMarks(file) {
     try {
       const json = JSON.parse(await file.text());
       const incoming = Array.isArray(json) ? json : json.marks;
       if (!Array.isArray(incoming)) throw new Error("格式不對");
-      const list = App.loadMarks().slice();
-      const byId = new Map(list.map((m, i) => [m.id, i]));
-      let added = 0, updated = 0;
-      for (const m of incoming) {
-        if (!m || !m.id || !Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue;
-        if (!byId.has(m.id)) { list.push(m); byId.set(m.id, list.length - 1); added++; }
-        else {
-          const i = byId.get(m.id);
-          if ((m.lastSeen || m.time || "") > (list[i].lastSeen || list[i].time || "")) { list[i] = m; updated++; }
-        }
-      }
-      App.saveMarks(list);
-      App.reloadMarks(); // 重新從儲存讀一次，讓舊格式欄位補齊
+      const { added, updated } = merge(incoming);
       App.toast(`匯入完成：新增 ${added} 個${updated ? `、更新 ${updated} 個` : ""}`);
-      changed();
     } catch (e) {
       App.toast("檔案無法讀取，請確認是夜梟匯出的備份");
     }
@@ -375,5 +402,5 @@ window.NightOwlMarks = (() => {
     addAt(pos.lat, pos.lng);
   });
 
-  return { openList, openEditor, openMap };
+  return { openList, openEditor, openMap, merge, refresh: changed };
 })();
