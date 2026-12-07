@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import re
+import ssl
 import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -99,9 +100,20 @@ def parse_direct(text: str) -> tuple[int | None, int]:
     return None, flags
 
 
+# 加密設定老舊的政府網站（例：嘉義縣 DH 金鑰太短）：只在預設連線被拒時才放寬
+_OLD_TLS = ssl.create_default_context()
+_OLD_TLS.set_ciphers("DEFAULT:@SECLEVEL=1")
+
+
 def fetch(url: str, timeout: float = 120) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (nightowl-data-bot)"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except urllib.error.URLError as e:
+        if "DH_KEY_TOO_SMALL" not in str(e) and "WEAK" not in str(e).upper():
+            raise
+    with urllib.request.urlopen(req, timeout=timeout, context=_OLD_TLS) as r:
         return r.read()
 
 

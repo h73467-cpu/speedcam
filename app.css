@@ -297,6 +297,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 #marks { z-index: 61; }
 #map { z-index: 62; }
 #editor { z-index: 63; }
+#park { z-index: 64; }
 .set-head h2 { flex: 1; text-align: center; }
 .set-head h2:first-child { text-align: left; }
 .set-close--plain { background: none !important; color: var(--muted) !important; }
@@ -577,3 +578,47 @@ body.is-locked .lock-cover { display: grid; }
 .recv-what { font-size: calc(19px * var(--s)); line-height: 1.6; }
 #share { z-index: 64; }
 #receive { z-index: 65; }
+
+/* ================= 找車 ================= */
+.park-guide {
+  display: flex; align-items: center; gap: 18px;
+  padding: 16px calc(var(--safe-r) + 18px) 12px calc(var(--safe-l) + 18px);
+  border-bottom: 1px solid var(--line);
+}
+.park-dial {
+  flex: none; display: grid; place-items: center;
+  width: 112px; height: 112px; border-radius: 50%;
+  border: 2px solid var(--amber-dim); background: #0d0a05;
+}
+.park-arrow {
+  display: block; width: 72px; height: 72px;
+  transition: transform 0.3s ease-out;
+}
+.park-arrow svg { display: block; width: 100%; height: 100%; fill: var(--amber); }
+.park-arrow.is-idle { opacity: 0.25; }
+.park-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.park-dist { font-size: calc(34px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; }
+.park-turn { font-size: calc(22px * var(--s)); font-weight: 600; }
+.park-hint, .park-when { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
+.park-hint:empty { display: none; }
+.park-compass { margin: 12px calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 18px); }
+.park-status { margin: 8px 18px 0; color: var(--red); font-size: 15px; }
+.park-status:empty { display: none; }
+.park-canvas { flex: 1; min-height: 0; margin-top: 12px; background: #0b0b0b; }
+#park .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(0.95) saturate(0.6); }
+#park .leaflet-container { background: #0b0b0b; font: inherit; }
+#park .leaflet-control-attribution { background: rgba(0, 0, 0, 0.6); color: #888; }
+#park .leaflet-control-attribution a { color: #bbb; }
+#park .leaflet-bar a { background: #15110b; color: var(--amber); border-color: #2a2218; width: 40px; height: 40px; line-height: 40px; }
+.park-car {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+  background: #2a7bff; color: #fff; font-weight: 800; font-size: 22px; border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #000;
+}
+.park-line-arrow { display: block; width: 26px; height: 26px; }
+.park-line-arrow svg { display: block; width: 100%; height: 100%; fill: #ffb020; stroke: #000; stroke-width: 1.5; }
+.park-line-dist {
+  display: inline-block; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
+  background: rgba(0, 0, 0, 0.75); color: #ffb020; font-size: 15px; font-weight: 600;
+}
+.paused-park { color: var(--amber) !important; }

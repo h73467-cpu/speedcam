@@ -1,6 +1,6 @@
 // 夜梟 Service Worker
 // ⚠ 每次發布新版都要改 VERSION，手機才會跳出「有新版本」
-const VERSION = "2026-12-07.1";
+const VERSION = "2026-12-07.3";
 const CACHE = "nightowl-" + VERSION;
 const SHELL = [
   "./",
@@ -21,6 +21,7 @@ const SHELL = [
   "icons/icon-192.png",
   "icons/favicon-32.png",
   "share.js",
+  "parking.js",
   "vendor/qrcode/qrcode.js",
   "vendor/leaflet/leaflet.js",
   "vendor/leaflet/leaflet.css",

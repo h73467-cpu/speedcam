@@ -81,6 +81,7 @@
       <button type="button" data-mode="gps" class="start-primary">使用 GPS<small>真實車速・接近測速點語音提醒</small></button>
       <button type="button" data-mode="demo">模擬行車<small>假資料・時間加速 4 倍，看畫面和提醒效果</small></button>
       <button type="button" class="start-map">先看地圖<small>停車時規劃、整理自建標記</small></button>
+      <button type="button" class="start-park park-find" hidden>找我的車<small>停車位置</small></button>
     </div>
   </div>
 
@@ -90,6 +91,7 @@
       <h2>已暫停定位</h2>
       <p>停車超過 5 分鐘，為了省電已經停止定位，螢幕也可以自動關閉。</p>
       <p class="paused-marks"></p>
+      <p class="paused-park">已自動記下停車位置，回來時可以按「找我的車」。</p>
       <button type="button" class="start-primary paused-resume">繼續行車</button>
       <button type="button" class="paused-review">整理本趟標記</button>
     </div>
@@ -152,6 +154,12 @@
         <div class="set-row"><span>備份<small>匯出成檔案，換手機時匯入</small></span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
       </div>
 
+      <h3>停車位置</h3>
+      <div class="set-group">
+        <div class="set-row"><span>停車位置<small class="set-park-sum">還沒有記下</small></span><span class="set-btns"><button type="button" class="set-btn park-save">記下這裡</button><button type="button" class="set-btn park-find" hidden>找車</button></span></div>
+      </div>
+      <p class="set-note">行車中停車超過 5 分鐘自動暫停時，也會自動記下停車位置。找車時畫的是直線方向，不是沿著馬路的路線；上方箭頭會跟著手機朝向轉，告訴你往左還是往右。</p>
+
       <h3>測速資料</h3>
       <div class="set-group">
         <div class="set-row">
@@ -168,7 +176,7 @@
       </div>
       <p class="set-warn cov-stale" hidden></p>
       <p class="set-note">「科技」是路口闖紅燈、不停讓行人、違規轉彎等照相；「區間」是區間測速的起點。和警政署測速點重疊的已合併。</p>
-      <p class="set-warn">臺南市、嘉義市、嘉義縣、宜蘭縣、花蓮縣、連江縣的科技執法，以及桃園、屏東、花蓮、臺東、雲林的區間測速，官方沒有可用的座標資料，這些地方的提醒不完整。部分測速點的方向寫成「往大溪方向」這類地名，看不出方位，會兩個方向都提醒。</p>
+      <p class="set-warn">嘉義市、宜蘭縣、花蓮縣、連江縣的科技執法，以及桃園、屏東、花蓮、臺東、雲林的區間測速，官方沒有可用的座標資料，這些地方的提醒不完整。臺南市科技執法只有路口名稱，座標是用地圖換算的，不在路口的地點（例：高鐵站、公車站周邊）沒有收錄。部分測速點的方向寫成「往大溪方向」這類地名，看不出方位，會兩個方向都提醒。</p>
 
       <p class="set-note">黃嘴角鴞叫聲（台灣）：蔡明剛錄音，臺中市和平區，2018（<a href="https://xeno-canto.org/439754" target="_blank" rel="noopener">xeno-canto XC439754</a>），採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> 授權。夜梟剪輯出其中一聲並降噪、調整音量，剪輯後的音檔同樣以 CC BY-NC-SA 4.0 提供。</p>
       <p class="set-note">黃嘴角鴞叫聲（印度）：Mandar Bhagat 錄音，印度北阿坎德邦，2018（<a href="https://xeno-canto.org/417765" target="_blank" rel="noopener">xeno-canto XC417765</a>），採 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-SA 4.0</a> 授權。夜梟剪輯成短、長兩聲並調整音高與音量，剪輯後的音檔同樣以 CC BY-SA 4.0 提供。</p>
@@ -224,6 +232,27 @@
     <div class="lock-cover"><div><b>行車中已上鎖</b><p>開車時不看地圖。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
   </div>
 
+  <!-- 找車 -->
+  <div id="park" class="sheet" hidden>
+    <div class="set-head">
+      <button type="button" class="set-close set-close--plain park-close">返回</button>
+      <h2>找我的車</h2>
+      <button type="button" class="set-btn park-clear">找到了</button>
+    </div>
+    <div class="park-guide">
+      <div class="park-dial"><span class="park-arrow is-idle" aria-hidden="true"></span></div>
+      <div class="park-info">
+        <b class="park-dist">--</b>
+        <span class="park-turn">等待 GPS 定位…</span>
+        <small class="park-hint"></small>
+        <small class="park-when"></small>
+      </div>
+    </div>
+    <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
+    <p class="park-status"></p>
+    <div class="park-canvas"></div>
+  </div>
+
   <!-- 分享標記 -->
   <div id="share" class="sheet" hidden>
     <div class="set-head">
@@ -274,5 +303,6 @@
   <script src="app.js"></script>
   <script src="marks.js"></script>
   <script src="share.js"></script>
+  <script src="parking.js"></script>
 </body>
 </html>

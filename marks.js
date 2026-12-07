@@ -402,5 +402,5 @@ window.NightOwlMarks = (() => {
     addAt(pos.lat, pos.lng);
   });
 
-  return { openList, openEditor, openMap, merge, refresh: changed };
+  return { openList, openEditor, openMap, merge, refresh: changed, loadLeaflet };
 })();

@@ -1,6 +1,6 @@
 {
- "version": "a130f12d2d22",
- "built": "2026-12-07 10:02",
+ "version": "da552651b76e",
+ "built": "2026-12-07 13:59",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
@@ -74,13 +74,13 @@
   },
   "chiayi": {
    "name": "嘉義縣",
-   "hash": "502d2960c0ed",
-   "count": 26
+   "hash": "eeb2fa9c6066",
+   "count": 27
   },
   "tainan": {
    "name": "臺南市",
-   "hash": "4fd1160a328b",
-   "count": 139
+   "hash": "fce3e7bed04e",
+   "count": 200
   },
   "kaohsiung": {
    "name": "高雄市",
@@ -215,14 +215,14 @@
    "slug": "chiayi",
    "fixed": 26,
    "section": 0,
-   "tech": 0
+   "tech": 1
   },
   {
    "name": "臺南市",
    "slug": "tainan",
    "fixed": 138,
    "section": 1,
-   "tech": 0
+   "tech": 61
   },
   {
    "name": "高雄市",
@@ -288,7 +288,7 @@
    "kind": "tech",
    "count": 45,
    "dataset": "178159",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "keelung-sec",
@@ -296,7 +296,7 @@
    "kind": "section",
    "count": 3,
    "dataset": "178159",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "taipei-tech",
@@ -328,7 +328,7 @@
    "kind": "tech",
    "count": 31,
    "dataset": "178144",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "hsinchu-tech",
@@ -336,7 +336,7 @@
    "kind": "tech",
    "count": 20,
    "dataset": "109336",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "hsinchu-sec",
@@ -344,7 +344,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "172950",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "miaoli-tech",
@@ -395,6 +395,22 @@
    "fetched": "2026-12-07"
   },
   {
+   "key": "chiayi-tech",
+   "county": "嘉義縣",
+   "kind": "tech",
+   "count": 12,
+   "dataset": "178140",
+   "fetched": "2026-12-07"
+  },
+  {
+   "key": "tainan-tech",
+   "county": "臺南市",
+   "kind": "tech",
+   "count": 64,
+   "dataset": "139129",
+   "fetched": "2026-12-07"
+  },
+  {
    "key": "yunlin-tech",
    "county": "雲林縣",
    "kind": "tech",
@@ -408,7 +424,7 @@
    "kind": "tech",
    "count": 90,
    "dataset": "176561",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kaohsiung-ped",
@@ -416,7 +432,7 @@
    "kind": "tech",
    "count": 28,
    "dataset": "176555",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kaohsiung-traffic",
@@ -424,7 +440,7 @@
    "kind": "tech",
    "count": 12,
    "dataset": "176558",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kaohsiung-lrt",
@@ -432,7 +448,7 @@
    "kind": "tech",
    "count": 78,
    "dataset": "176560",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kaohsiung-sec",
@@ -440,7 +456,7 @@
    "kind": "section",
    "count": 6,
    "dataset": "176559",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "pingtung-tech",
@@ -448,7 +464,7 @@
    "kind": "tech",
    "count": 12,
    "dataset": "159972",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "taitung-tech",
@@ -456,7 +472,7 @@
    "kind": "tech",
    "count": 34,
    "dataset": "179389",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "penghu-tech",
@@ -464,7 +480,7 @@
    "kind": "tech",
    "count": 4,
    "dataset": "172940",
-   "fetched": "2026-12-06"
+   "fetched": "2026-12-07"
   },
   {
    "key": "kinmen-tech",

@@ -580,6 +580,11 @@
     syncWakeLock();
     render();
     if (settings.voice) speak(phrase("paused"));
+    // 停車位置：最後一個 GPS 位置就是車停的地方
+    const parked = lastFix && window.NightOwlPark
+      ? window.NightOwlPark.save({ lat: lastFix.coords.latitude, lng: lastFix.coords.longitude, acc: lastFix.coords.accuracy }, "auto")
+      : null;
+    $(".paused-park").hidden = !parked;
     const n = tripMarks().length;
     setText($(".paused-marks"), n ? `本趟標記了 ${n} 個點，要現在整理嗎？` : "");
     $(".paused-review").hidden = !n;

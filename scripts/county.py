@@ -18,6 +18,8 @@ import time
 import urllib.parse
 from typing import Callable
 
+import geocode
+
 SOURCE_TIMEOUT = 30  # 每個縣市網址最多等 30 秒（有些網站對國外主機不回應）
 TOTAL_BUDGET = 8 * 60  # 縣市資料最多花 8 分鐘，超過的來源沿用上次結果
 
@@ -45,6 +47,8 @@ SOURCES: list[tuple[str, str, str, dict, str | None]] = [
     ("changhua-tech", "changhua", "tech", {"id": "172905"}, None),
     ("changhua-sec", "changhua", "section", {"id": "178161"}, None),
     ("nantou-sec", "nantou", "section", {"id": "171261"}, None),
+    ("chiayi-tech", "chiayi", "tech", {"id": "178140"}, None),
+    ("tainan-tech", "tainan", "tech", {"id": "139129", "geo": "臺南市"}, None),  # 沒有座標，用路口名稱轉座標
     ("yunlin-tech", "yunlin", "tech", {"name": r"雲林縣警察局科技執法設備設置地點一覽表"}, None),
     ("kaohsiung-cross", "kaohsiung", "tech", {"name": r"^高雄市\d+年路口科技執法"}, None),
     ("kaohsiung-ped", "kaohsiung", "tech", {"name": r"^高雄市\d+年不停讓行人科技執法"}, None),
@@ -62,7 +66,7 @@ SOURCES: list[tuple[str, str, str, dict, str | None]] = [
 COUNTY_NAME = {
     "keelung": "基隆市", "taipei": "臺北市", "newtaipei": "新北市", "taoyuan": "桃園市",
     "hsinchu-city": "新竹市", "hsinchu": "新竹縣", "miaoli": "苗栗縣", "taichung": "臺中市",
-    "changhua": "彰化縣", "nantou": "南投縣", "yunlin": "雲林縣", "kaohsiung": "高雄市",
+    "changhua": "彰化縣", "nantou": "南投縣", "yunlin": "雲林縣", "chiayi": "嘉義縣", "tainan": "臺南市", "kaohsiung": "高雄市",
     "pingtung": "屏東縣", "taitung": "臺東縣", "penghu": "澎湖縣", "kinmen": "金門縣", "freeway": "國道",
 }
 
@@ -170,7 +174,8 @@ def classify(kind: str, items: str, ctype: str) -> int | None:
     return F_TECH | F_COUNTY
 
 
-def parse_rows(table: list[dict], kind: str, parse_direct) -> list[list]:
+def parse_rows(table: list[dict], kind: str, parse_direct, geo=None, missing: list | None = None) -> list[list]:
+    """geo(行政區, 地址) → (lat, lng) 或 None：給沒有座標欄位的資料用；轉不出來的地址放進 missing。"""
     head = list(table[0].keys()) if table else []
     c_lat = pick(head, r"^緯度$", r"緯度", r"latitude", r"^lat", exclude=r"經緯|start|end")
     c_lng = pick(head, r"^經度$", r"經度", r"longitude", r"^lng|^lon", exclude=r"經緯|start|end")
@@ -182,6 +187,7 @@ def parse_rows(table: list[dict], kind: str, parse_direct) -> list[list]:
     c_items = pick(head, r"取締項目", r"^ban$", r"^item$", r"違規取締")
     c_type = pick(head, r"科技執法種類", r"^種類$", r"^型式$")
     c_slat = pick(head, r"startlatitude")
+    c_dist = pick(head, r"^行政區$", r"^鄉鎮市區$")
 
     out = []
     for r in table:
@@ -219,6 +225,11 @@ def parse_rows(table: list[dict], kind: str, parse_direct) -> list[list]:
             keys = list(r.keys())
             nxt = keys[keys.index(c_coord) + 1] if keys.index(c_coord) + 1 < len(keys) else None
             points = [fix_latlng(fnum(r.get(c_coord)), fnum(r.get(nxt)) if nxt else None)]
+        if not points and geo and not (c_lat or c_both or c_coord):
+            ll = geo(r.get(c_dist, "") if c_dist else "", addr)
+            points = [ll]
+            if not ll and missing is not None:
+                missing.append(addr)
         for p in points:
             if p:
                 out.append([round(p[0], 6), round(p[1], 6), limit, d, flags, addr, note])
@@ -238,6 +249,7 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
     new_cache = {}
     status = []
     start = time.time()
+    geocoder = None
     dead_hosts: set[str] = set()  # 這次執行連不上的網站，剩下的網址直接跳過
     for key, slug, kind, how, res_pat in SOURCES:
         rows, info, err = None, None, ""
@@ -267,7 +279,21 @@ def collect(fetch: Callable[[str], bytes], parse_direct, cache: dict) -> tuple[d
                     continue
                 if not table:
                     continue
-                parsed = parse_rows(table, kind, parse_direct)
+                missing: list = []
+                geo = None
+                if how.get("geo"):
+                    if geocoder is None:
+                        geocoder = geocode.Geocoder()
+                    geo = lambda d, a: geocoder.lookup(how["geo"], d, a)
+                parsed = parse_rows(table, kind, parse_direct, geo, missing)
+                if geo and geocoder.pending:  # 有新地址：查完座標再解析一次
+                    print(f"  {key}：{sum(map(len, geocoder.pending.values()))} 個新地址轉座標…", flush=True)
+                    geocoder.resolve_pending()
+                    missing = []
+                    parsed = parse_rows(table, kind, parse_direct, geo, missing)
+                if missing:
+                    err = f"{len(missing)} 筆地址轉不出座標"
+                    print(f"  {key}：{err}", flush=True)
                 got += parsed
                 if parsed and not res_pat and key != "taitung-tech":
                     break  # 同一份資料的 JSON／CSV 版本只取一個
