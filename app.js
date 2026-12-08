@@ -20,7 +20,7 @@
     ["display", "showGps", "GPS 狀態", "", true],
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
-    ["display", "showPark", "停車按鈕", "常駐在行車畫面：下車前按一下記下停車位置，離開車子後變成「找車」", true],
+    ["display", "showPark", "記住這裡按鈕", "常駐在行車畫面：按一下記住目前位置（停車處、飯店、登山口），之後到設定「回到這裡」", true],
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
@@ -596,11 +596,6 @@
     syncWakeLock();
     render();
     if (settings.voice) speak(phrase("paused"));
-    // 停車位置：最後一個 GPS 位置就是車停的地方
-    const parked = lastFix && window.NightOwlPark
-      ? window.NightOwlPark.save({ lat: lastFix.coords.latitude, lng: lastFix.coords.longitude, acc: lastFix.coords.accuracy }, "auto")
-      : null;
-    $(".paused-park").hidden = !parked;
     const n = tripMarks().length;
     setText($(".paused-marks"), n ? `本趟標記了 ${n} 個點，要現在整理嗎？` : "");
     $(".paused-review").hidden = !n;
@@ -882,6 +877,10 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.toast.classList.remove("is-show"), ms);
   }
+  function hideToast() {
+    clearTimeout(toastTimer);
+    el.toast.classList.remove("is-show");
+  }
 
   // ---------------- 更新提示（Service Worker） ----------------
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -916,8 +915,8 @@
     settings, state, saveSettings, syncSwitch,
     loadMarks, saveMarks, markActive, MOBILE_DAYS,
     reloadMarks: () => { marksCache = null; },
-    lastPosition: () => (lastFix ? { lat: lastFix.coords.latitude, lng: lastFix.coords.longitude, acc: lastFix.coords.accuracy, at: lastFix.timestamp } : null),
-    isLocked, toast, speak, dirName, angDiff, distM,
+    lastPosition: () => (lastFix ? { lat: lastFix.coords.latitude, lng: lastFix.coords.longitude, acc: lastFix.coords.accuracy, alt: lastFix.coords.altitude, at: lastFix.timestamp } : null),
+    isLocked, toast, hideToast, speak, dirName, angDiff, distM,
     onMarksChanged: () => { refreshMarkSummary(); if (state.mode === "gps") retarget(); },
   };
 

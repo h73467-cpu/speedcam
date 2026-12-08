@@ -67,7 +67,7 @@
       </div>
     </section>
 
-    <button class="hud-park" type="button" data-show="showPark"><b>P</b><span class="hud-park-text">記下停車位置</span></button>
+    <button class="hud-park" type="button" data-show="showPark"><b class="pin-ico"></b><span class="hud-park-text">記住這裡<small class="hud-park-sub"></small></span></button>
 
     <section class="hud-mark" data-show="showMark">
       <button class="mark-btn" type="button" data-type="fixed"><span>＋ 標記</span></button>
@@ -80,7 +80,8 @@
     <div class="start-card">
       <h2>開始行車</h2>
       <p class="start-data">讀取測速資料…</p>
-      <button type="button" class="start-park park-find" hidden><b class="park-p">P</b>找我的車<small>停車位置</small></button>
+      <button type="button" class="start-spot spot-save"><b class="pin-ico"></b>記住這裡<small>停車處、飯店、登山口，之後可以回到這裡</small></button>
+      <button type="button" class="start-back spot-open" data-which="cur" hidden>回到記住的位置<small class="start-back-sum"></small></button>
       <button type="button" data-mode="gps" class="start-primary">使用 GPS<small>真實車速・接近測速點語音提醒</small></button>
       <button type="button" data-mode="demo">模擬行車<small>假資料・時間加速 4 倍，看畫面和提醒效果</small></button>
       <button type="button" class="start-map">先看地圖<small>停車時規劃、整理自建標記</small></button>
@@ -93,7 +94,6 @@
       <h2>已暫停定位</h2>
       <p>停車超過 5 分鐘，為了省電已經停止定位，螢幕也可以自動關閉。</p>
       <p class="paused-marks"></p>
-      <p class="paused-park">已自動記下停車位置，回來時可以按「找我的車」。</p>
       <button type="button" class="start-primary paused-resume">繼續行車</button>
       <button type="button" class="paused-review">整理本趟標記</button>
     </div>
@@ -156,11 +156,13 @@
         <div class="set-row"><span>備份<small>匯出成檔案，換手機時匯入</small></span><span class="set-btns"><button type="button" class="set-btn do-export">匯出</button><button type="button" class="set-btn do-import">匯入</button></span></div>
       </div>
 
-      <h3>停車位置</h3>
+      <h3>記住的位置</h3>
       <div class="set-group">
-        <div class="set-row"><span>停車位置<small class="set-park-sum">還沒有記下</small></span><span class="set-btns"><button type="button" class="set-btn park-save">記下這裡</button><button type="button" class="set-btn park-find" hidden>找車</button></span></div>
+        <div class="set-row"><span>目前<small class="spot-sum-cur">還沒有記住任何位置</small></span><span class="set-btns"><button type="button" class="set-btn spot-save">記住這裡</button><button type="button" class="set-btn spot-open" data-which="cur" hidden>回到這裡</button></span></div>
+        <div class="set-row spot-row-prev" hidden><span>上一次<small class="spot-sum-prev"></small></span><span class="set-btns"><button type="button" class="set-btn spot-open" data-which="prev">回到這裡</button><button type="button" class="set-btn spot-swap">換回這筆</button></span></div>
       </div>
-      <p class="set-note">行車畫面的「P」按鈕：下車前按一下記下位置；之後離開車子，同一顆按鈕會變成「找車」（可在「畫面顯示 → 停車按鈕」關掉）。行車中停車超過 5 分鐘自動暫停時，也會自動記下停車位置。找車時畫的是直線方向，不是沿著馬路的路線；上方箭頭會跟著手機朝向轉，告訴你往左還是往右。</p>
+      <p class="set-note">按「記住這裡」（行車畫面的圖釘按鈕、開始畫面或這裡）就記下目前位置：停車處、飯店、登山口都可以。每次按都會蓋掉目前這筆，被蓋掉的留在「上一次」，按錯可以換回來。「回到這裡」會先顯示地圖讓你確認，可以加備註、拍照，再按「開始導引」。</p>
+      <p class="set-note">導引畫的是<b>直線方向</b>，不是沿著馬路或步道的路線。登山時請循原來的步道走，不要照直線穿越；GPS 不需要網路，沒有訊號也能定位，但地圖需要網路才載得出來。夜梟要開在前景才拿得到位置。</p>
 
       <h3>測速資料</h3>
       <div class="set-group">
@@ -234,12 +236,32 @@
     <div class="lock-cover"><div><b>行車中已上鎖</b><p>開車時不看地圖。由乘客操作時可以解鎖。</p><button type="button" class="set-btn lock-passenger">我是乘客，解鎖</button></div></div>
   </div>
 
-  <!-- 找車 -->
+  <!-- 記住的位置：確認頁 -->
+  <div id="spot" class="sheet" hidden>
+    <div class="set-head">
+      <button type="button" class="set-close set-close--plain spot-close">返回</button>
+      <h2 class="spot-title">記住的位置</h2>
+    </div>
+    <div class="spot-canvas"></div>
+    <div class="spot-body">
+      <p class="spot-meta"></p>
+      <p class="set-warn spot-warn" hidden></p>
+      <p class="spot-status"></p>
+      <label class="spot-note-label">備註<input type="text" class="spot-note" maxlength="40" enterkeyhint="done" placeholder="例如：飯店、B2 柱子 C3、登山口"></label>
+      <div class="spot-photo-row">
+        <img class="spot-photo" alt="這個位置的照片" hidden>
+        <span class="set-btns"><button type="button" class="set-btn spot-shoot">拍照</button><button type="button" class="set-btn spot-unphoto" hidden>刪除照片</button></span>
+      </div>
+      <button type="button" class="spot-go">開始導引</button>
+      <button type="button" class="set-btn spot-make-cur" hidden>設為目前位置</button>
+    </div>
+  </div>
+
+  <!-- 回到記住的位置：導引 -->
   <div id="park" class="sheet" hidden>
     <div class="set-head">
       <button type="button" class="set-close set-close--plain park-close">返回</button>
-      <h2>找我的車</h2>
-      <button type="button" class="set-btn park-clear">找到了</button>
+      <h2 class="park-title">回到記住的位置</h2>
     </div>
     <div class="park-guide">
       <div class="park-dial"><span class="park-arrow is-idle" aria-hidden="true"></span></div>
@@ -247,9 +269,12 @@
         <b class="park-dist">--</b>
         <span class="park-turn">等待 GPS 定位…</span>
         <small class="park-hint"></small>
+        <small class="park-alt"></small>
         <small class="park-when"></small>
       </div>
     </div>
+    <div class="park-extra" hidden><img class="park-photo" alt="這個位置的照片" hidden><span class="park-note"></span></div>
+    <p class="park-warn">箭頭是直線方向，不是路線。登山請循原步道走，不要照直線穿越。</p>
     <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
     <p class="park-status"></p>
     <div class="park-canvas"></div>
@@ -296,6 +321,10 @@
   </div>
 
   <input type="file" accept=".json,application/json" class="import-file" hidden>
+  <input type="file" accept="image/*" capture="environment" class="spot-photo-file" hidden>
+
+  <div id="spotbar" hidden><span class="spotbar-text"></span><span class="spotbar-btns"><button type="button" class="spotbar-undo">復原</button><button type="button" class="spotbar-edit">備註／拍照</button></span></div>
+  <div id="photoview" hidden><img alt="位置照片"></div>
 
   <div id="update" hidden><span>夜梟有新版本</span><button type="button">立即更新</button></div>
   <div id="toast" role="status" aria-live="polite"></div>
