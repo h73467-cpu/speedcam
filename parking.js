@@ -516,20 +516,24 @@ window.NightOwlPark = (() => {
   }
 
   // ---------------- 模擬導引：假的目標＋假的人自己走，看箭頭怎麼指 ----------------
-  // 劇本：先背對目標站著 → 原地轉身 → 邊走邊晃 → 遇到「路不通」往右繞一段 → 回頭朝目標走 → 抵達
-  // 手機朝向用模擬的指南針；走路時間加速 6 倍；目標在東北方 300 公尺、高 60 公尺
+  // 劇本：從台中中央公園走回林酒店（約 3.7 公里，直線東南方）
+  //   先背對飯店站著 → 原地轉身 → 邊走邊晃 → 走到三成多遇到「路不通」往右繞 5 秒 → 回頭朝飯店走 → 抵達
+  // 手機朝向用模擬的指南針；走路大幅加速，約 1 分鐘跑完；不會動到你記住的位置
+  // 座標取自 OpenStreetMap：臺中中央公園（園區中心標示點）、林酒店（西屯區朝富路 99 號）
   let sim = null;
-  const SIM_DIST = 300, SIM_SPEED = 1.4 * 6, SIM_TICK = 250;
+  const SIM_FROM = { lat: 24.1960825, lng: 120.650438 }; // 臺中中央公園
+  const SIM_TO = { lat: 24.1650388, lng: 120.6373453 }; // 林酒店
+  const SIM_SECONDS = 50, SIM_TICK = 250;
   function move(p, deg, m) {
     const dLat = (m * Math.cos(rad(deg))) / 111320;
     const dLng = (m * Math.sin(rad(deg))) / (111320 * Math.cos(rad(p.lat)));
     return { lat: p.lat + dLat, lng: p.lng + dLng };
   }
   function startSim() {
-    const base = App.lastPosition() || get("cur") || { lat: 25.0478, lng: 121.517 }; // 沒有位置就用台北車站
-    const start = { lat: base.lat, lng: base.lng };
-    const spot = { ...move(start, 45, SIM_DIST), acc: 8, alt: 160, time: new Date().toISOString(), note: "模擬的目的地", photo: null };
-    sim = { spot, pos: start, heading: 225, t: 0, alt: 100, timer: null, done: 0 };
+    const start = { ...SIM_FROM };
+    const spot = { ...SIM_TO, acc: 8, alt: null, time: new Date().toISOString(), note: "林酒店（從台中中央公園走回去）", photo: null };
+    const total = distM(start, spot);
+    sim = { spot, pos: start, heading: (bearing(start, spot) + 180) % 360, t: 0, total, speed: total / SIM_SECONDS, detourAt: 0, timer: null, done: 0 };
     openGuide("cur", true);
   }
   function runSim() {
@@ -548,17 +552,17 @@ window.NightOwlPark = (() => {
     else if (sim.t < 7) want = toSpot; // 原地轉身
     else if (d > 15) {
       walking = true;
-      const detour = sim.t > 14 && sim.t < 20; // 路不通，往右繞
+      if (!sim.detourAt && 1 - d / sim.total >= 0.35) sim.detourAt = sim.t;
+      const detour = sim.detourAt && sim.t - sim.detourAt < 5; // 路不通，往右繞
       want = toSpot + (detour ? 75 : 25 * Math.sin(sim.t / 1.5));
     }
     // 轉身速度每秒最多 60°
     const diff = ((want - sim.heading + 540) % 360) - 180;
     sim.heading = (sim.heading + Math.max(-60 * dt, Math.min(60 * dt, diff)) + 360) % 360;
     if (walking) {
-      sim.pos = move(sim.pos, sim.heading, Math.min(d, SIM_SPEED * dt));
-      sim.alt = sim.spot.alt - 60 * Math.min(1, distM(sim.pos, sim.spot) / SIM_DIST); // 越接近越高
+      sim.pos = move(sim.pos, sim.heading, Math.min(d, sim.speed * dt));
     }
-    me = { ...sim.pos, acc: 6, alt: sim.alt };
+    me = { ...sim.pos, acc: 6, alt: null };
     compass = sim.heading;
     compassAt = Date.now();
     if (!walking && sim.t >= 7 && d <= 15) {
