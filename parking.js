@@ -201,13 +201,22 @@ ${fmtLL(p)}`)}`;
   $(".park-arrow").innerHTML = ARROW_SVG;
   const pinIcon = () => window.L.divIcon({ className: "", html: `<span class="spot-pin">${PIN_SVG}</span>`, iconSize: [40, 40], iconAnchor: [20, 38] });
 
-  function buildMap(canvas) {
+  // 地圖：看過的圖磚由 Service Worker 存起來（sw.js），沒網路時看過的區域還有街道
+  // 圖磚載不到時在 status 顯示提示；地圖程式本身存在手機裡，所以不會走到 loadLeaflet 的失敗
+  const TILE_MSG = "沒有網路，地圖底圖載不出來（看過的區域才有）；箭頭和距離照常可用";
+  function buildMap(canvas, statusEl) {
     const L = window.L;
     const m = L.map(canvas, { zoomControl: false, attributionControl: true });
+    let errs = 0;
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
+      crossOrigin: true, // 用 CORS 抓，Service Worker 才能存起來
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m);
+    })
+      .on("loading", () => (errs = 0))
+      .on("tileerror", () => { errs++; setText(statusEl, TILE_MSG); })
+      .on("load", () => { if (!errs && statusEl.textContent === TILE_MSG) setText(statusEl, ""); })
+      .addTo(m);
     L.control.zoom({ position: "bottomright" }).addTo(m);
     return m;
   }
@@ -227,7 +236,7 @@ ${fmtLL(p)}`)}`;
       await window.NightOwlMarks.loadLeaflet();
       if (spotSheet.hidden) return;
       $(".spot-canvas").hidden = false;
-      if (!spotMap) spotMap = buildMap($(".spot-canvas"));
+      if (!spotMap) spotMap = buildMap($(".spot-canvas"), $(".spot-status"));
       spotMap.invalidateSize();
       drawSpotMap();
     } catch {
@@ -410,7 +419,7 @@ ${fmtLL(p)}`)}`;
     watchId = navigator.geolocation.watchPosition((pos) => {
       const c = pos.coords;
       me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, alt: c.altitude };
-      setText($(".park-status"), "");
+      if ($(".park-status").textContent !== TILE_MSG) setText($(".park-status"), ""); // 只清 GPS 的錯誤訊息
       if (Number.isFinite(c.heading) && c.heading >= 0 && (c.speed ?? 0) > 0.8) walk.heading = c.heading;
       else if (!walk.anchor) walk.anchor = me;
       else if (distM(walk.anchor, me) >= 8 && c.accuracy < 30) {
@@ -532,7 +541,7 @@ ${fmtLL(p)}`)}`;
       if (guide.hidden) return;
       $(".park-canvas").hidden = false;
       if (!map) {
-        map = buildMap($(".park-canvas"));
+        map = buildMap($(".park-canvas"), $(".park-status"));
         map.on("dragstart zoomstart", () => (fitted = true)); // 使用者自己移動地圖後就不再自動縮放
       }
       map.invalidateSize();

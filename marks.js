@@ -288,6 +288,7 @@ window.NightOwlMarks = (() => {
       .setView(pos ? [pos.lat, pos.lng] : [23.7, 120.95], pos ? 15 : 8);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
+      crossOrigin: true, // 用 CORS 抓，Service Worker 才能把看過的圖磚存起來（離線也看得到）
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
     L.control.zoom({ position: "bottomright" }).addTo(map);
