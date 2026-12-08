@@ -403,7 +403,7 @@ window.NightOwlPark = (() => {
 
   function draw() {
     if (guide.hidden) return;
-    const spot = get(target);
+    const spot = sim ? sim.spot : get(target);
     if (!spot) return;
     const L = window.L;
     const arrow = $(".park-arrow");
@@ -434,7 +434,7 @@ window.NightOwlPark = (() => {
         arrow.classList.remove("is-idle");
         const t = turnText(rel);
         setText($(".park-turn"), t.big);
-        setText($(".park-hint"), `${t.small}・${fresh ? "依手機朝向" : "依走路方向"}`);
+        setText($(".park-hint"), `${t.small}・${sim ? "模擬：依手機朝向" : fresh ? "依手機朝向" : "依走路方向"}`);
       }
       // 高度差（登山用）：GPS 高度誤差約 10～20 公尺，差太少就不講
       const dh = Number.isFinite(spot.alt) && Number.isFinite(me.alt) ? spot.alt - me.alt : null;
@@ -470,13 +470,13 @@ window.NightOwlPark = (() => {
     }
   }
 
-  async function openGuide(which = "cur") {
-    const spot = get(which);
+  async function openGuide(which = "cur", simulate = false) {
+    const spot = simulate ? sim.spot : get(which);
     if (!spot) return App.toast("還沒有記住任何位置");
     target = which;
     guide.hidden = false;
     fitted = false;
-    setText($(".park-title"), which === "prev" ? "回到上一次的位置" : "回到記住的位置");
+    setText($(".park-title"), simulate ? "模擬導引" : which === "prev" ? "回到上一次的位置" : "回到記住的位置");
     setText($(".park-note"), spot.note ? `回到：${spot.note}` : "");
     const img = $(".park-photo");
     img.hidden = !spot.photo;
@@ -484,9 +484,14 @@ window.NightOwlPark = (() => {
     else img.removeAttribute("src");
     $(".park-extra").hidden = !spot.note && !spot.photo;
     setText($(".park-status"), "");
-    startGps();
-    startCompass(false);
-    $(".park-compass").hidden = orientOn || !window.DeviceOrientationEvent;
+    if (simulate) {
+      $(".park-compass").hidden = true;
+      runSim();
+    } else {
+      startGps();
+      startCompass(false);
+      $(".park-compass").hidden = orientOn || !window.DeviceOrientationEvent;
+    }
     draw();
     try {
       await window.NightOwlMarks.loadLeaflet();
@@ -505,8 +510,71 @@ window.NightOwlPark = (() => {
   }
   function closeGuide() {
     guide.hidden = true;
+    stopSim();
     stopGps();
     stopCompass();
+  }
+
+  // ---------------- 模擬導引：假的目標＋假的人自己走，看箭頭怎麼指 ----------------
+  // 劇本：先背對目標站著 → 原地轉身 → 邊走邊晃 → 遇到「路不通」往右繞一段 → 回頭朝目標走 → 抵達
+  // 手機朝向用模擬的指南針；走路時間加速 6 倍；目標在東北方 300 公尺、高 60 公尺
+  let sim = null;
+  const SIM_DIST = 300, SIM_SPEED = 1.4 * 6, SIM_TICK = 250;
+  function move(p, deg, m) {
+    const dLat = (m * Math.cos(rad(deg))) / 111320;
+    const dLng = (m * Math.sin(rad(deg))) / (111320 * Math.cos(rad(p.lat)));
+    return { lat: p.lat + dLat, lng: p.lng + dLng };
+  }
+  function startSim() {
+    const base = App.lastPosition() || get("cur") || { lat: 25.0478, lng: 121.517 }; // 沒有位置就用台北車站
+    const start = { lat: base.lat, lng: base.lng };
+    const spot = { ...move(start, 45, SIM_DIST), acc: 8, alt: 160, time: new Date().toISOString(), note: "模擬的目的地", photo: null };
+    sim = { spot, pos: start, heading: 225, t: 0, alt: 100, timer: null, done: 0 };
+    openGuide("cur", true);
+  }
+  function runSim() {
+    clearInterval(sim.timer);
+    sim.timer = setInterval(stepSim, SIM_TICK);
+    stepSim();
+  }
+  function stepSim() {
+    if (!sim) return;
+    const dt = SIM_TICK / 1000;
+    sim.t += dt;
+    const toSpot = bearing(sim.pos, sim.spot);
+    const d = distM(sim.pos, sim.spot);
+    let want = sim.heading, walking = false;
+    if (sim.t < 3) { /* 背對目標站著 */ }
+    else if (sim.t < 7) want = toSpot; // 原地轉身
+    else if (d > 15) {
+      walking = true;
+      const detour = sim.t > 14 && sim.t < 20; // 路不通，往右繞
+      want = toSpot + (detour ? 75 : 25 * Math.sin(sim.t / 1.5));
+    }
+    // 轉身速度每秒最多 60°
+    const diff = ((want - sim.heading + 540) % 360) - 180;
+    sim.heading = (sim.heading + Math.max(-60 * dt, Math.min(60 * dt, diff)) + 360) % 360;
+    if (walking) {
+      sim.pos = move(sim.pos, sim.heading, Math.min(d, SIM_SPEED * dt));
+      sim.alt = sim.spot.alt - 60 * Math.min(1, distM(sim.pos, sim.spot) / SIM_DIST); // 越接近越高
+    }
+    me = { ...sim.pos, acc: 6, alt: sim.alt };
+    compass = sim.heading;
+    compassAt = Date.now();
+    if (!walking && sim.t >= 7 && d <= 15) {
+      sim.done += dt;
+      if (sim.done >= 3) {
+        clearInterval(sim.timer);
+        setText($(".park-status"), "");
+        App.toast("模擬結束：按「返回」離開，到設定再按「模擬導引」可以重看");
+      }
+    }
+    draw();
+  }
+  function stopSim() {
+    if (sim) clearInterval(sim.timer);
+    if (sim) { me = null; compass = null; }
+    sim = null;
   }
 
   // ---------------- 行車畫面按鈕、開始畫面、設定頁 ----------------
@@ -532,6 +600,7 @@ window.NightOwlPark = (() => {
   $(".spotbar-undo").addEventListener("click", doUndo);
   $(".spotbar-edit").addEventListener("click", () => openSpot("cur"));
   $(".park-close").addEventListener("click", closeGuide);
+  $$(".spot-sim").forEach((b) => b.addEventListener("click", () => { stopSim(); startSim(); }));
   $(".park-compass").addEventListener("click", async () => {
     if (!(await startCompass(true))) App.toast("這支手機的瀏覽器不提供指南針，請拿著手機走幾步");
   });
