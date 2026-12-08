@@ -383,13 +383,18 @@
     sim.target = state.limit + (Math.random() < 0.35 ? 8 + Math.random() * 10 : -12 + Math.random() * 10);
   }
 
+  let demoTimer = null;
   function startDemo() {
     state.speed = 40;
     newSimCamera();
     setGps("ok");
+    $(".hud-end").hidden = false;
     let last = performance.now();
-    setInterval(() => {
+    clearInterval(demoTimer);
+    demoTimer = setInterval(() => {
       const now = performance.now();
+      // 切到背景、或開著設定／地圖等全畫面頁（看不到行車畫面）時暫停，不要一直講話
+      if (document.hidden || document.querySelector(".sheet:not([hidden])")) { last = now; return; }
       const dt = ((now - last) / 1000) * SIM_SPEEDUP;
       last = now;
       // 車速慢慢接近目標，加一點抖動
@@ -401,6 +406,21 @@
       render();
     }, 250);
   }
+  // 結束模擬：回到開始畫面
+  function stopDemo() {
+    clearInterval(demoTimer);
+    demoTimer = null;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    Object.assign(state, { mode: null, speed: null, distance: null, limit: null, kind: "camera", road: null });
+    state.alerted.clear();
+    $(".hud-end").hidden = true;
+    setText(el.mode, "");
+    setGps("idle");
+    syncWakeLock();
+    render();
+    el.start.hidden = false;
+  }
+  $(".hud-end").addEventListener("click", stopDemo);
 
   // ---------------- 幾何 ----------------
   const rad = (x) => (x * Math.PI) / 180;
@@ -861,6 +881,7 @@
   }
   $(".hud-set").addEventListener("click", openSettings);
   $(".start-map").addEventListener("click", () => window.NightOwlMarks.openMap());
+  $(".start-set").addEventListener("click", openSettings);
   $(".set-close").addEventListener("click", () => (el.settings.hidden = true));
   $(".set-marks").addEventListener("click", () => window.NightOwlMarks.openList());
   $(".set-map").addEventListener("click", () => window.NightOwlMarks.openMap());
