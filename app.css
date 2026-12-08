@@ -665,6 +665,9 @@ body.is-locked .lock-cover { display: grid; }
 }
 .spot-body p { margin: 0; }
 .spot-meta { color: var(--muted); font-size: calc(15px * var(--s)); line-height: 1.5; }
+.spot-coord-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.spot-coord, .here-coord { font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.spot-coord { font-size: calc(16px * var(--s)); }
 .spot-status { color: var(--red); font-size: 15px; }
 .spot-status:empty { display: none; }
 .spot-note-label { display: flex; flex-direction: column; gap: 6px; font-size: calc(15px * var(--s)); color: var(--muted); }

@@ -151,6 +151,23 @@ window.NightOwlPark = (() => {
     const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     return `${d.getMonth() + 1}/${d.getDate()} ${hm}（${ago(iso)}）`;
   }
+  // 經緯度：小數 6 位（約 0.1 公尺）；分享時附 Google 地圖連結，LINE 朋友點了就能看位置、開導航
+  const fmtLL = (p) => `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
+  const mapUrl = (p) => `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+  async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); App.toast(msg); }
+    catch { prompt("請長按複製：", text); }
+  }
+  async function sharePlace(p, label) {
+    const text = `${label}
+${fmtLL(p)}
+${mapUrl(p)}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: label, text }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    copyText(text, "已複製位置，可以貼到 LINE");
+  }
   const summary = (s) => `${s.note ? `${s.note}・` : ""}${ago(s.time)}記住${s.photo ? "・有照片" : ""}`;
   // 相對角度 → 白話：直走／右前方／向右轉／後方
   function turnText(rel) {
@@ -215,6 +232,7 @@ window.NightOwlPark = (() => {
     if (s.acc) meta.push(`GPS 誤差約 ${Math.round(s.acc)} 公尺`);
     if (Number.isFinite(s.alt)) meta.push(`海拔約 ${Math.round(s.alt)} 公尺`);
     setText($(".spot-meta"), meta.join("・"));
+    setText($(".spot-coord"), fmtLL(s));
     const warn = $(".spot-warn");
     warn.hidden = !(s.acc > 50);
     if (s.acc > 50) setText(warn, `GPS 誤差較大（約 ${Math.round(s.acc)} 公尺），實際位置可能在地圖圓圈內的任何地方。`);
@@ -291,6 +309,11 @@ window.NightOwlPark = (() => {
     noteTimer = setTimeout(() => { update(which, { note: v }); refresh(); }, 300);
   });
   $(".spot-shoot").addEventListener("click", () => photoInput.click());
+  $(".spot-copy").addEventListener("click", () => { const s = get(viewing); if (s) copyText(fmtLL(s), "已複製經緯度"); });
+  $(".spot-share").addEventListener("click", () => {
+    const s = get(viewing);
+    if (s) sharePlace(s, s.note ? `我記住的位置：${s.note}` : "我記住的位置");
+  });
   $(".spot-unphoto").addEventListener("click", () => {
     if (!confirm("要刪除這張照片嗎？")) return;
     update(viewing, { photo: null });
@@ -581,6 +604,35 @@ window.NightOwlPark = (() => {
     sim = null;
   }
 
+  // ---------------- 設定頁：目前所在位置的經緯度 ----------------
+  let here = null; // { lat, lng, acc, at }
+  function showHere(p) {
+    here = p;
+    setText($(".here-coord"), `${fmtLL(p)}${p.acc ? `（誤差約 ${Math.round(p.acc)} 公尺）` : ""}`);
+    $(".here-share").hidden = false;
+  }
+  $(".here-locate").addEventListener("click", () => {
+    if (!("geolocation" in navigator)) return App.toast("這支手機不能定位");
+    const btn = $(".here-locate");
+    btn.disabled = true;
+    setText(btn, "定位中…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        btn.disabled = false;
+        setText(btn, "重新定位");
+        showHere({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, at: pos.timestamp });
+      },
+      (err) => {
+        btn.disabled = false;
+        setText(btn, "定位");
+        App.toast(err.code === 1 ? "沒有定位權限，請到手機設定允許夜梟使用位置" : "抓不到 GPS，請到空曠處再試");
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+  });
+  $(".here-coord").addEventListener("click", () => { if (here) copyText(fmtLL(here), "已複製經緯度"); });
+  $(".here-share").addEventListener("click", () => { if (here) sharePlace(here, "我現在的位置"); });
+
   // ---------------- 行車畫面按鈕、開始畫面、設定頁 ----------------
   function hud() {
     const cur = get("cur");
@@ -593,6 +645,8 @@ window.NightOwlPark = (() => {
     $(".spot-row-prev").hidden = !prev;
     $$(".spot-open[data-which='cur']").forEach((b) => (b.hidden = !cur));
     setText($(".start-back-sum"), cur ? summary(cur) : "");
+    const last = App.lastPosition(); // 行車中有 GPS 就順便顯示
+    if (last && (!here || (last.at || 0) > (here.at || 0))) showHere(last);
     if (!spotSheet.hidden) fillSpot();
     hud();
   }
