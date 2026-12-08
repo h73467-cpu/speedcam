@@ -20,7 +20,7 @@
     ["display", "showGps", "GPS 狀態", "", true],
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
-    ["display", "showPark", "記住這裡按鈕", "常駐在行車畫面：按一下記住目前位置（停車處、飯店、登山口），之後到設定「回到這裡」", true],
+    ["display", "showPark", "記住這裡按鈕", "行車畫面和開始畫面的「記住這裡」：按一下記住目前位置（停車處、飯店、登山口）。關掉後仍可在下面「記住的位置」記住、回到這裡", true],
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
