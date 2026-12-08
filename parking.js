@@ -158,10 +158,22 @@ window.NightOwlPark = (() => {
     try { await navigator.clipboard.writeText(text); App.toast(msg); }
     catch { prompt("請長按複製：", text); }
   }
-  async function sharePlace(p, label) {
-    const text = `${label}
+  const placeText = (p, label) => `${label}
 ${fmtLL(p)}
 ${mapUrl(p)}`;
+  // 直接傳到 LINE（LINE 官方的分享網址）
+  // - 手機：line.me/R/share 會打開 LINE App 選朋友
+  // - 電腦：line.me/R/share 只會轉到 LINE 首頁，要改用網頁分享頁（第一次要在瀏覽器登入 LINE）
+  const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  function lineShare(p, label) {
+    const url = isPhone()
+      ? `https://line.me/R/share?text=${encodeURIComponent(placeText(p, label))}`
+      : `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(mapUrl(p))}&text=${encodeURIComponent(`${label}
+${fmtLL(p)}`)}`;
+    window.open(url, "_blank", "noopener");
+  }
+  async function sharePlace(p, label) {
+    const text = placeText(p, label);
     if (navigator.share) {
       try { await navigator.share({ title: label, text }); return; }
       catch (e) { if (e.name === "AbortError") return; }
@@ -310,10 +322,9 @@ ${mapUrl(p)}`;
   });
   $(".spot-shoot").addEventListener("click", () => photoInput.click());
   $(".spot-copy").addEventListener("click", () => { const s = get(viewing); if (s) copyText(fmtLL(s), "已複製經緯度"); });
-  $(".spot-share").addEventListener("click", () => {
-    const s = get(viewing);
-    if (s) sharePlace(s, s.note ? `我記住的位置：${s.note}` : "我記住的位置");
-  });
+  const spotLabel = (s) => (s.note ? `我記住的位置：${s.note}` : "我記住的位置");
+  $(".spot-share").addEventListener("click", () => { const s = get(viewing); if (s) sharePlace(s, spotLabel(s)); });
+  $(".spot-line").addEventListener("click", () => { const s = get(viewing); if (s) lineShare(s, spotLabel(s)); });
   $(".spot-unphoto").addEventListener("click", () => {
     if (!confirm("要刪除這張照片嗎？")) return;
     update(viewing, { photo: null });
@@ -610,6 +621,7 @@ ${mapUrl(p)}`;
     here = p;
     setText($(".here-coord"), `${fmtLL(p)}${p.acc ? `（誤差約 ${Math.round(p.acc)} 公尺）` : ""}`);
     $(".here-share").hidden = false;
+    $(".here-line").hidden = false;
   }
   $(".here-locate").addEventListener("click", () => {
     if (!("geolocation" in navigator)) return App.toast("這支手機不能定位");
@@ -632,6 +644,7 @@ ${mapUrl(p)}`;
   });
   $(".here-coord").addEventListener("click", () => { if (here) copyText(fmtLL(here), "已複製經緯度"); });
   $(".here-share").addEventListener("click", () => { if (here) sharePlace(here, "我現在的位置"); });
+  $(".here-line").addEventListener("click", () => { if (here) lineShare(here, "我現在的位置"); });
 
   // ---------------- 行車畫面按鈕、開始畫面、設定頁 ----------------
   function hud() {
