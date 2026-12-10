@@ -321,7 +321,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 #marks { z-index: 61; }
 #map { z-index: 62; }
 #editor { z-index: 63; }
-#park, #spot { z-index: 64; }
+#spot { z-index: 64; }
 .set-head h2 { flex: 1; text-align: center; }
 .set-head h2:first-child { text-align: left; }
 .set-close--plain { background: none !important; color: var(--muted) !important; }
@@ -603,73 +603,97 @@ body.is-locked .lock-cover { display: grid; }
 #share { z-index: 64; }
 #receive { z-index: 65; }
 
-/* ================= 找車 ================= */
-.park-guide {
-  display: flex; align-items: center; gap: 18px;
-  padding: 16px calc(var(--safe-r) + 18px) 12px calc(var(--safe-l) + 18px);
-  border-bottom: 1px solid var(--line);
+/* ================= 回到記住的位置：導引（和行車畫面各一半） ================= */
+body.nav-split #hud { bottom: 50%; padding-bottom: 8px; }
+body.nav-split .hud-eyes, body.nav-split .hud-mark, body.nav-split .hud-park { display: none; }
+body.nav-split .hud-speed-num { font-size: min(34vw, 17svh); }
+body.nav-split .hud-next { margin: 0.5svh 0 0; min-height: 0; }
+body.nav-split .hud-top { min-height: 40px; }
+#park {
+  position: fixed; left: 0; right: 0; top: 50%; bottom: 0;
+  z-index: 40;
+  display: flex; flex-direction: column;
+  background: #000; border-top: 2px solid #1d2a40;
+  padding: 10px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 16px);
 }
-.park-dial {
-  flex: none; display: grid; place-items: center;
-  width: 112px; height: 112px; border-radius: 50%;
-  border: 2px solid var(--amber-dim); background: #0d0a05;
+@media (orientation: landscape) {
+  body.nav-split #hud { bottom: 0; right: 50%; display: flex; }
+  body.nav-split .hud-speed-num { font-size: min(36vh, 20vw); }
+  #park { top: 0; left: 50%; border-top: 0; border-left: 2px solid #1d2a40; padding-top: calc(var(--safe-t) + 10px); }
 }
-.park-arrow {
-  display: block; width: 72px; height: 72px;
-  transition: transform 0.3s ease-out;
-}
-.park-arrow svg { display: block; width: 100%; height: 100%; fill: var(--amber); }
-.park-arrow.is-idle { opacity: 0.25; }
-.park-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.park-dist { font-size: calc(34px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; }
+.park-head { display: flex; align-items: center; gap: 12px; }
+.park-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
+.park-dist { font-size: calc(30px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .park-turn { font-size: calc(22px * var(--s)); font-weight: 600; }
-.park-hint, .park-when, .park-alt { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
+.park-photo { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
+.park-close {
+  flex: none; padding: 10px 14px; border: 1px solid #2a2218; border-radius: 12px;
+  background: #0b0906; color: var(--muted); font-size: calc(15px * var(--s)); cursor: pointer;
+}
+.park-stage { position: relative; flex: 1; min-height: 120px; overflow: hidden; }
+/* 線：從中間（目前位置）往上畫，整條依角度旋轉；尾端是箭頭 */
+.park-ray {
+  position: absolute; left: 50%; top: 50%;
+  width: 6px; border-radius: 3px;
+  background: linear-gradient(to top, rgba(255, 180, 58, 0.35), var(--amber));
+  transform-origin: 50% 100%;
+}
+.park-ray i {
+  position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
+  border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 22px solid var(--amber);
+}
+.park-dest {
+  position: absolute; left: 0; top: 0;
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 75%; padding: 4px 10px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: calc(20px * var(--s)); font-weight: 700; color: var(--text); line-height: 1.25;
+}
+.park-dest b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.park-dest-ico { flex: none; width: 1.3em; height: 1.3em; }
+.park-dest-ico svg { display: block; width: 100%; height: 100%; fill: #3a8bff; }
+.park-me {
+  position: absolute; left: 0; top: 0;
+  display: flex; flex-direction: column; align-items: center; pointer-events: none;
+}
+.park-me i { width: 22px; height: 22px; border-radius: 50%; background: #3aa0ff; border: 3px solid #fff; box-shadow: 0 0 10px rgba(58, 160, 255, 0.6); }
+.park-me b { position: absolute; top: 28px; white-space: nowrap; font-size: calc(15px * var(--s)); font-weight: 600; color: #8fc2ff; background: rgba(0, 0, 0, 0.7); padding: 0 6px; border-radius: 6px; }
+/* 沒有定位、已到附近：不畫線，目的地名稱放中間上方 */
+#park.is-idle .park-ray { display: none; }
+#park.is-idle .park-dest { transform: translate(-50%, 8px) !important; left: 50%; }
+#park.is-idle .park-me { transform: translate(-50%, -50%) !important; left: 50%; top: 60%; }
+#park.is-here .park-me i { background: var(--amber); box-shadow: 0 0 18px var(--amber-glow); }
+.park-foot { display: flex; flex-direction: column; gap: 4px; }
+.park-hint, .park-alt, .park-warn { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
 .park-hint:empty, .park-alt:empty { display: none; }
 .park-alt { color: var(--amber) !important; }
-.park-extra { display: flex; align-items: center; gap: 12px; padding: 10px calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 18px); }
-.park-extra[hidden] { display: none; }
-.park-photo { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
-.park-note { font-size: calc(18px * var(--s)); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.park-warn { margin: 10px calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 18px); color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
-.park-compass { margin: 12px calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 18px); }
-.park-status { margin: 8px 18px 0; color: var(--red); font-size: 15px; }
+.park-warn { font-size: calc(12px * var(--s)); }
+.park-status { margin: 0; color: var(--red); font-size: 15px; }
 .park-status:empty { display: none; }
-.park-canvas { flex: 1; min-height: 0; margin-top: 12px; background: #0b0b0b; }
-#park .leaflet-tile-pane, #spot .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(0.95) saturate(0.6); }
-#park .leaflet-container, #spot .leaflet-container { background: #0b0b0b; font: inherit; }
-#park .leaflet-control-attribution, #spot .leaflet-control-attribution { background: rgba(0, 0, 0, 0.6); color: #888; }
-#park .leaflet-control-attribution a, #spot .leaflet-control-attribution a { color: #bbb; }
-#park .leaflet-bar a, #spot .leaflet-bar a { background: #15110b; color: var(--amber); border-color: #2a2218; width: 40px; height: 40px; line-height: 40px; }
-.spot-pin { display: block; width: 40px; height: 40px; filter: drop-shadow(0 0 2px #000) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7)); }
-.spot-pin svg { display: block; width: 100%; height: 100%; fill: #3a8bff; stroke: #fff; stroke-width: 1.4; }
-.park-line-arrow { display: block; width: 26px; height: 26px; }
-.park-line-arrow svg { display: block; width: 100%; height: 100%; fill: #ffb020; stroke: #000; stroke-width: 1.5; }
-.park-line-dist {
-  display: inline-block; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
-  background: rgba(0, 0, 0, 0.75); color: #ffb020; font-size: 15px; font-weight: 600;
-}
 .start-card .start-spot { border-color: #2a7bff; color: #fff; }
 .start-card .start-spot .pin-ico { width: 24px; height: 24px; margin-right: 8px; vertical-align: -4px; }
 .start-card .start-spot small, .start-card .start-back small { color: #8fa3c4; }
 .start-card .start-back { padding: 14px 20px; font-size: calc(18px * var(--s)); color: #c9d6ee; }
 .start-card .start-back[hidden] { display: none; }
 
-/* ================= 記住的位置：確認頁 ================= */
-.spot-canvas { flex: 1 1 45%; min-height: 180px; background: #0b0b0b; }
-.spot-canvas[hidden], .park-canvas[hidden] { display: none; }
+/* ================= 記住的位置：確認頁（全黑大字，不放地圖） ================= */
 .spot-body {
-  flex: 0 1 auto; overflow-y: auto;
+  flex: 1; overflow-y: auto;
   padding: 14px calc(var(--safe-r) + 18px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 18px);
-  display: flex; flex-direction: column; gap: 12px;
-  border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 14px;
 }
+.spot-hero { flex: 1 0 auto; min-height: 30svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.spot-name { font-size: calc(36px * var(--s)); font-weight: 700; line-height: 1.3; color: var(--amber); overflow-wrap: anywhere; }
+.spot-far { font-size: calc(20px * var(--s)); color: var(--text); }
+.spot-far:empty { display: none; }
+.spot-more { border-top: 1px solid var(--line); padding-top: 10px; }
+.spot-more summary { padding: 8px 0; color: var(--muted); font-size: calc(16px * var(--s)); cursor: pointer; }
+.spot-more-body { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
 .spot-body p { margin: 0; }
 .spot-meta { color: var(--muted); font-size: calc(15px * var(--s)); line-height: 1.5; }
 .spot-coord-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .spot-coord, .here-coord { font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .spot-coord { font-size: calc(16px * var(--s)); }
-.spot-status { color: var(--red); font-size: 15px; }
-.spot-status:empty { display: none; }
 .spot-note-label { display: flex; flex-direction: column; gap: 6px; font-size: calc(15px * var(--s)); color: var(--muted); }
 .spot-note {
   padding: 12px 14px; border: 1.5px solid #2a2218; border-radius: 12px;
@@ -680,8 +704,8 @@ body.is-locked .lock-cover { display: grid; }
 .spot-photo { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); cursor: zoom-in; }
 .spot-photo[hidden] { display: none; }
 .spot-go {
-  padding: 18px; border: 1.5px solid var(--amber-dim); border-radius: 18px;
-  background: #0b0906; color: var(--amber); font: inherit; font-size: calc(21px * var(--s)); font-weight: 600;
+  padding: 22px; border: 1.5px solid var(--amber-dim); border-radius: 18px;
+  background: #0b0906; color: var(--amber); font: inherit; font-size: calc(24px * var(--s)); font-weight: 600;
   cursor: pointer;
 }
 .spot-make-cur[hidden] { display: none; }

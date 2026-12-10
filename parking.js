@@ -2,8 +2,9 @@
 // - 記住這裡（行車畫面圖釘按鈕、開始畫面、設定頁）：不管車速，按了就覆蓋目前位置；
 //   被蓋掉的那筆留成「上一次」，按完 8 秒內可以復原，之後也能在設定頁換回來
 // - 每筆可以加備註、一張照片（縮小後存在手機）
-// - 回到這裡：先看地圖確認位置，按「開始導引」才開導引畫面
-//   導引是直線方向＋距離＋高度差，不是沿著馬路／步道的路線；不受行車安全鎖限制
+// - 回到這裡：先用全黑大字顯示目的地（有名字顯示名字，沒有就顯示記住的時間），按「確認」才開導引
+//   導引和行車畫面各佔一半：一條線從「目前位置」連到目的地，跟著行進方向轉
+//   是直線方向＋距離＋高度差，不是沿著馬路／步道的路線；不受行車安全鎖限制
 // 對外：window.NightOwlPark = { hud, get }
 window.NightOwlPark = (() => {
   const App = window.NightOwl;
@@ -196,59 +197,40 @@ ${fmtLL(p)}`)}`;
 
   // 圖示（不用 emoji／特殊字元：各家手機字型畫出來不一樣）
   const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.6 7.5 13.5 7.5 13.5s7.5-7.9 7.5-13.5A7.5 7.5 0 0 0 12 1.5Zm0 10.3a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z"/></svg>';
-  const ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z"/></svg>';
   $$(".pin-ico").forEach((n) => (n.innerHTML = PIN_SVG));
-  $(".park-arrow").innerHTML = ARROW_SVG;
-  const pinIcon = () => window.L.divIcon({ className: "", html: `<span class="spot-pin">${PIN_SVG}</span>`, iconSize: [40, 40], iconAnchor: [20, 38] });
+  $(".park-dest-ico").innerHTML = PIN_SVG;
 
-  // 地圖：看過的圖磚由 Service Worker 存起來（sw.js），沒網路時看過的區域還有街道
-  // 圖磚載不到時在 status 顯示提示；地圖程式本身存在手機裡，所以不會走到 loadLeaflet 的失敗
-  const TILE_MSG = "沒有網路，地圖底圖載不出來（看過的區域才有）；箭頭和距離照常可用";
-  function buildMap(canvas, statusEl) {
-    const L = window.L;
-    const m = L.map(canvas, { zoomControl: false, attributionControl: true });
-    let errs = 0;
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      crossOrigin: true, // 用 CORS 抓，Service Worker 才能存起來
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    })
-      .on("loading", () => (errs = 0))
-      .on("tileerror", () => { errs++; setText(statusEl, TILE_MSG); })
-      .on("load", () => { if (!errs && statusEl.textContent === TILE_MSG) setText(statusEl, ""); })
-      .addTo(m);
-    L.control.zoom({ position: "bottomright" }).addTo(m);
-    return m;
+  // 目的地名稱：有取名字（備註）就用名字，沒有就用記住的時間
+  function destName(s) {
+    if (s.note) return s.note;
+    const d = new Date(s.time);
+    const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const today = new Date().toDateString() === d.toDateString();
+    return `${today ? "今天" : `${d.getMonth() + 1}/${d.getDate()}`} ${hm} 記住的位置`;
   }
 
-  // ---------------- 確認頁：看地圖、備註、照片 ----------------
+  // ---------------- 確認頁：大字目的地；備註、照片、分享收在下面 ----------------
   let viewing = "cur";
-  let spotMap = null, spotMk = null, spotCircle = null, spotMe = null;
 
-  async function openSpot(which = "cur") {
+  function openSpot(which = "cur", edit = false) {
     if (!get(which)) return App.toast("還沒有記住任何位置");
     viewing = which;
     hideBar();
     spotSheet.hidden = false;
-    setText($(".spot-status"), "");
+    $(".spot-more").open = edit;
     fillSpot();
-    try {
-      await window.NightOwlMarks.loadLeaflet();
-      if (spotSheet.hidden) return;
-      $(".spot-canvas").hidden = false;
-      if (!spotMap) spotMap = buildMap($(".spot-canvas"), $(".spot-status"));
-      spotMap.invalidateSize();
-      drawSpotMap();
-    } catch {
-      $(".spot-canvas").hidden = true;
-      setText($(".spot-status"), "地圖載入失敗（沒有網路）。仍然可以開始導引，GPS 不需要網路。");
-    }
   }
 
   function fillSpot() {
     const s = get(viewing);
     if (!s) return;
-    setText($(".spot-title"), viewing === "prev" ? "上一次記住的位置" : "記住的位置");
+    setText($(".spot-title"), viewing === "prev" ? "上一次記住的位置" : "回到記住的位置");
+    setText($(".spot-name"), destName(s));
+    const me = App.lastPosition();
+    const far = [];
+    if (me && Date.now() - (me.at || 0) < 120000) far.push(`距離 ${fmtDist(distM(me, s))}`);
+    if (s.note) far.push(`${ago(s.time)}記住`);
+    setText($(".spot-far"), far.join("・"));
     const meta = [`${when(s.time)}記住`];
     if (s.acc) meta.push(`GPS 誤差約 ${Math.round(s.acc)} 公尺`);
     if (Number.isFinite(s.alt)) meta.push(`海拔約 ${Math.round(s.alt)} 公尺`);
@@ -256,7 +238,7 @@ ${fmtLL(p)}`)}`;
     setText($(".spot-coord"), fmtLL(s));
     const warn = $(".spot-warn");
     warn.hidden = !(s.acc > 50);
-    if (s.acc > 50) setText(warn, `GPS 誤差較大（約 ${Math.round(s.acc)} 公尺），實際位置可能在地圖圓圈內的任何地方。`);
+    if (s.acc > 50) setText(warn, `記住時 GPS 誤差較大（約 ${Math.round(s.acc)} 公尺），到附近要自己找一下。`);
     const note = $(".spot-note");
     if (document.activeElement !== note) note.value = s.note || "";
     const img = $(".spot-photo");
@@ -266,25 +248,6 @@ ${fmtLL(p)}`)}`;
     setText($(".spot-shoot"), s.photo ? "重拍" : "拍照");
     $(".spot-unphoto").hidden = !s.photo;
     $(".spot-make-cur").hidden = viewing !== "prev";
-  }
-
-  function drawSpotMap() {
-    const s = get(viewing);
-    const L = window.L;
-    if (!s || !spotMap || !L) return;
-    const ll = [s.lat, s.lng];
-    if (!spotMk) spotMk = L.marker(ll, { icon: pinIcon(), zIndexOffset: 500 }).addTo(spotMap);
-    else spotMk.setLatLng(ll);
-    if (spotCircle) { spotCircle.remove(); spotCircle = null; }
-    if (s.acc) spotCircle = L.circle(ll, { radius: s.acc, color: "#ffb020", weight: 1, fillColor: "#ffb020", fillOpacity: 0.12, interactive: false }).addTo(spotMap);
-    const me = App.lastPosition();
-    if (spotMe) { spotMe.remove(); spotMe = null; }
-    if (me && distM(me, s) < 20000) {
-      spotMe = L.circleMarker([me.lat, me.lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#3aa0ff", fillOpacity: 1 }).addTo(spotMap);
-      spotMap.fitBounds(L.latLngBounds([ll, [me.lat, me.lng]]), { padding: [50, 50], maxZoom: 17 });
-    } else {
-      spotMap.setView(ll, 17);
-    }
   }
 
   // 照片：縮到長邊 1000 像素的 JPEG（約 100～200 KB），存得進手機的 localStorage
@@ -328,6 +291,7 @@ ${fmtLL(p)}`)}`;
     const which = viewing;
     const v = e.target.value.trim().slice(0, 40);
     noteTimer = setTimeout(() => { update(which, { note: v }); refresh(); }, 300);
+    setText($(".spot-name"), v || destName({ ...get(which), note: "" }));
   });
   $(".spot-shoot").addEventListener("click", () => photoInput.click());
   $(".spot-copy").addEventListener("click", () => { const s = get(viewing); if (s) copyText(fmtLL(s), "已複製經緯度"); });
@@ -344,7 +308,6 @@ ${fmtLL(p)}`)}`;
     swap();
     viewing = "cur";
     fillSpot();
-    drawSpotMap();
   });
   $(".spot-close").addEventListener("click", () => {
     $(".spot-note").blur();
@@ -411,7 +374,11 @@ ${fmtLL(p)}`)}`;
   // ---------------- 導引：我的位置（自己開 GPS） ----------------
   let watchId = null;
   let me = null; // { lat, lng, acc, alt }
-  let walk = { heading: null, anchor: null }; // 沒有指南針時：用走路方向
+  // GPS 給的行進方向（或兩次定位算出來的）；driveAt：最後一次車速夠快的時間
+  // 開車時手機的指南針會被車子的金屬、喇叭磁鐵干擾，所以開車（含停紅燈 1 分鐘內）只用 GPS 方向
+  let walk = { heading: null, anchor: null, driveAt: 0 };
+  const DRIVE_MS = 2.5; // 公尺／秒（約 9 km/h）以上當作在開車
+  const DRIVE_HOLD = 60000;
   function startGps() {
     if (!("geolocation" in navigator) || watchId != null) return;
     const last = App.lastPosition();
@@ -419,8 +386,9 @@ ${fmtLL(p)}`)}`;
     watchId = navigator.geolocation.watchPosition((pos) => {
       const c = pos.coords;
       me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, alt: c.altitude };
-      if ($(".park-status").textContent !== TILE_MSG) setText($(".park-status"), ""); // 只清 GPS 的錯誤訊息
-      if (Number.isFinite(c.heading) && c.heading >= 0 && (c.speed ?? 0) > 0.8) walk.heading = c.heading;
+      setText($(".park-status"), "");
+      if ((c.speed ?? 0) >= DRIVE_MS) walk.driveAt = Date.now();
+      if (Number.isFinite(c.heading) && c.heading >= 0 && (c.speed ?? 0) > 0.8) { walk.heading = c.heading; walk.anchor = me; }
       else if (!walk.anchor) walk.anchor = me;
       else if (distM(walk.anchor, me) >= 8 && c.accuracy < 30) {
         walk.heading = bearing(walk.anchor, me);
@@ -435,97 +403,118 @@ ${fmtLL(p)}`)}`;
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     me = null;
-    walk = { heading: null, anchor: null };
+    walk = { heading: null, anchor: null, driveAt: 0 };
   }
 
-  // ---------------- 導引畫面 ----------------
+  // ---------------- 導引畫面（和行車畫面各一半） ----------------
+  // 「目前位置」在中間，線往目的地的方向畫出去；線朝正上方＝直走
   let target = "cur";
-  let map = null;
-  let carMk = null, meMk = null, line = null, arrowMk = null, distMk = null;
-  let fitted = false;
+  let rayWant = null, rayShown = null, rayRaf = 0; // 線的角度（螢幕上，0＝正上方），慢慢轉過去不要跳
+  let arrivedSaid = false;
+
+  function placeRay() {
+    rayRaf = 0;
+    if (guide.hidden || rayWant == null) return;
+    if (rayShown == null) rayShown = rayWant;
+    const diff = ((rayWant - rayShown + 540) % 360) - 180;
+    rayShown = Math.abs(diff) < 0.5 ? rayWant : rayShown + diff * 0.25;
+    const stage = $(".park-stage");
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const dest = $(".park-dest");
+    const dw = dest.offsetWidth, dh = dest.offsetHeight;
+    // 線的中點在畫面中間：朝上時「目前位置」在下、目的地在上；長度留位置給兩端的字
+    const r = Math.max(40, Math.min(w - 60, h - Math.min(dh, 60) - 50));
+    const a = rad(rayShown);
+    const sx = Math.sin(a), sy = -Math.cos(a);
+    const px = w / 2 - (sx * r) / 2, py = h / 2 - (sy * r) / 2; // 目前位置
+    const ray = $(".park-ray");
+    ray.style.height = `${r}px`;
+    ray.style.left = `${px}px`;
+    ray.style.top = `${py}px`;
+    ray.style.transform = `translate(-50%, -100%) rotate(${rayShown}deg)`;
+    $(".park-me").style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%)`;
+    // 目的地名稱放在線的尾端外側，字保持正的；超出邊界就往內收
+    const ex = px + sx * (r + 6), ey = py + sy * (r + 6);
+    let x = ex - dw / 2 + (Math.sin(a) * dw) / 2, y = ey - dh / 2 - (Math.cos(a) * dh) / 2;
+    x = Math.max(4, Math.min(w - dw - 4, x));
+    y = Math.max(4, Math.min(h - dh - 4, y));
+    dest.style.transform = `translate(${x}px, ${y}px)`;
+    if (rayShown !== rayWant) rayRaf = requestAnimationFrame(placeRay);
+  }
+  function setRay(deg) {
+    rayWant = deg == null ? null : (deg + 360) % 360;
+    guide.classList.toggle("is-idle", rayWant == null);
+    if (rayWant != null && !rayRaf) rayRaf = requestAnimationFrame(placeRay);
+  }
+  window.addEventListener("resize", () => { if (!guide.hidden && rayWant != null) { rayShown = rayWant; placeRay(); } });
+
+  function facingNow() {
+    const fresh = compass != null && Date.now() - compassAt < 3000;
+    if (sim) return { deg: compass, src: "模擬：依手機朝向" };
+    if (walk.heading != null && Date.now() - walk.driveAt < DRIVE_HOLD) return { deg: walk.heading, src: "依行車方向" };
+    if (fresh) return { deg: compass, src: "依手機朝向" };
+    if (walk.heading != null) return { deg: walk.heading, src: "依走路方向" };
+    return null;
+  }
 
   function draw() {
     if (guide.hidden) return;
     const spot = sim ? sim.spot : get(target);
     if (!spot) return;
-    const L = window.L;
-    const arrow = $(".park-arrow");
+    setText($(".park-dest-name"), destName(spot));
     if (!me) {
       setText($(".park-dist"), "--");
       setText($(".park-turn"), "等待 GPS 定位…");
       setText($(".park-hint"), "");
       setText($(".park-alt"), "");
-      arrow.classList.add("is-idle");
-    } else {
-      const d = distM(me, spot);
-      const b = bearing(me, spot);
-      setText($(".park-dist"), fmtDist(d));
-      const fresh = compass != null && Date.now() - compassAt < 3000;
-      const facing = fresh ? compass : walk.heading;
-      if (d < Math.max(15, (me.acc || 0) * 0.8)) {
-        setText($(".park-turn"), "就在附近");
-        setText($(".park-hint"), "GPS 有誤差，請看看四周");
-        arrow.classList.add("is-idle");
-      } else if (facing == null) {
-        arrow.style.transform = `rotate(${b}deg)`; // 沒有朝向：箭頭以「北方朝上」畫
-        arrow.classList.remove("is-idle");
-        setText($(".park-turn"), `在你的${compassName(b)}方`);
-        setText($(".park-hint"), orientOn ? "拿著手機走幾步，就會知道要往左還是往右" : "按「指南針」，或拿著手機走幾步，就會知道要往左還是往右");
-      } else {
-        const rel = (b - facing + 360) % 360;
-        arrow.style.transform = `rotate(${rel}deg)`;
-        arrow.classList.remove("is-idle");
-        const t = turnText(rel);
-        setText($(".park-turn"), t.big);
-        setText($(".park-hint"), `${t.small}・${sim ? "模擬：依手機朝向" : fresh ? "依手機朝向" : "依走路方向"}`);
-      }
-      // 高度差（登山用）：GPS 高度誤差約 10～20 公尺，差太少就不講
-      const dh = Number.isFinite(spot.alt) && Number.isFinite(me.alt) ? spot.alt - me.alt : null;
-      setText($(".park-alt"), dh == null || Math.abs(dh) < 20 ? "" : `目的地比你${dh > 0 ? "高" : "低"}約 ${Math.round(Math.abs(dh))} 公尺`);
-    }
-    setText($(".park-when"), `${ago(spot.time)}記住`);
-    if (!map || !L) return;
-    const spotLL = [spot.lat, spot.lng];
-    if (!carMk) carMk = L.marker(spotLL, { icon: pinIcon(), zIndexOffset: 500 }).addTo(map);
-    else carMk.setLatLng(spotLL);
-    if (!me) {
-      if (!fitted) map.setView(spotLL, 17);
+      setRay(null);
       return;
     }
-    const meLL = [me.lat, me.lng];
-    if (!meMk) meMk = L.circleMarker(meLL, { radius: 9, color: "#fff", weight: 3, fillColor: "#3aa0ff", fillOpacity: 1 }).addTo(map);
-    else meMk.setLatLng(meLL);
-    if (!line) line = L.polyline([meLL, spotLL], { color: "#ffb020", weight: 4, dashArray: "8 8" }).addTo(map);
-    else line.setLatLngs([meLL, spotLL]);
-    // 箭頭放在線段 3/4 處、距離標在中間；方位角換成螢幕上的角度（地圖北方朝上）
+    const d = distM(me, spot);
     const b = bearing(me, spot);
-    const at = (t) => [me.lat + (spot.lat - me.lat) * t, me.lng + (spot.lng - me.lng) * t];
-    const arrowHtml = `<span class="park-line-arrow" style="transform:rotate(${b}deg)">${ARROW_SVG}</span>`;
-    if (!arrowMk) arrowMk = L.marker(at(0.75), { icon: L.divIcon({ className: "", html: arrowHtml, iconSize: [24, 24], iconAnchor: [12, 12] }), interactive: false }).addTo(map);
-    else { arrowMk.setLatLng(at(0.75)); arrowMk.getElement()?.firstChild && (arrowMk.getElement().firstChild.style.transform = `rotate(${b}deg)`); }
-    const label = `<span class="park-line-dist">${fmtDist(distM(me, spot))}</span>`;
-    if (!distMk) distMk = L.marker(at(0.5), { icon: L.divIcon({ className: "", html: label, iconSize: [90, 26], iconAnchor: [45, 30] }), interactive: false }).addTo(map);
-    else { distMk.setLatLng(at(0.5)); distMk.setIcon(L.divIcon({ className: "", html: label, iconSize: [90, 26], iconAnchor: [45, 30] })); }
-    if (!fitted) {
-      map.invalidateSize();
-      map.fitBounds(L.latLngBounds([meLL, spotLL]), { padding: [60, 60], maxZoom: 18 });
-      fitted = true;
+    setText($(".park-dist"), fmtDist(d));
+    const f = facingNow();
+    if (d < Math.max(30, (me.acc || 0) * 0.8)) {
+      setText($(".park-turn"), "已到附近");
+      setText($(".park-hint"), "GPS 有 10～30 公尺誤差，請看看四周");
+      setRay(null);
+      guide.classList.add("is-here");
+      if (!arrivedSaid && !sim) { arrivedSaid = true; App.speak?.("已到達附近"); }
+    } else {
+      guide.classList.remove("is-here");
+      if (d > 60) arrivedSaid = false;
+      if (!f) {
+        setRay(b); // 沒有方向：北方朝上畫
+        setText($(".park-turn"), `在你的${compassName(b)}方`);
+        setText($(".park-hint"), `北方朝上・${orientOn ? "開始移動後線會跟著你的方向轉" : "按「指南針」，或開始移動，線就會跟著你的方向轉"}`);
+      } else {
+        const rel = (b - f.deg + 360) % 360;
+        setRay(rel);
+        const t = turnText(rel);
+        setText($(".park-turn"), t.big);
+        setText($(".park-hint"), `${t.small}・${f.src}・${ago(spot.time)}記住`);
+      }
     }
+    // 高度差（登山用）：GPS 高度誤差約 10～20 公尺，差太少就不講
+    const dh = Number.isFinite(spot.alt) && Number.isFinite(me.alt) ? spot.alt - me.alt : null;
+    setText($(".park-alt"), dh == null || Math.abs(dh) < 20 ? "" : `目的地比你${dh > 0 ? "高" : "低"}約 ${Math.round(Math.abs(dh))} 公尺`);
   }
 
-  async function openGuide(which = "cur", simulate = false) {
+  function openGuide(which = "cur", simulate = false) {
     const spot = simulate ? sim.spot : get(which);
     if (!spot) return App.toast("還沒有記住任何位置");
     target = which;
+    // 關掉蓋在上面的全畫面頁（設定等），露出上半的行車畫面；還沒開始行車就順便開始
+    $$(".sheet:not([hidden])").forEach((n) => (n.hidden = true));
+    App.startDrive?.(simulate ? "demo" : "gps");
     guide.hidden = false;
-    fitted = false;
-    setText($(".park-title"), simulate ? "模擬導引" : which === "prev" ? "回到上一次的位置" : "回到記住的位置");
-    setText($(".park-note"), spot.note ? `回到：${spot.note}` : "");
+    document.body.classList.add("nav-split");
+    rayShown = null;
+    arrivedSaid = false;
     const img = $(".park-photo");
     img.hidden = !spot.photo;
     if (spot.photo) img.src = spot.photo;
     else img.removeAttribute("src");
-    $(".park-extra").hidden = !spot.note && !spot.photo;
     setText($(".park-status"), "");
     if (simulate) {
       $(".park-compass").hidden = true;
@@ -536,23 +525,13 @@ ${fmtLL(p)}`)}`;
       $(".park-compass").hidden = orientOn || !window.DeviceOrientationEvent;
     }
     draw();
-    try {
-      await window.NightOwlMarks.loadLeaflet();
-      if (guide.hidden) return;
-      $(".park-canvas").hidden = false;
-      if (!map) {
-        map = buildMap($(".park-canvas"), $(".park-status"));
-        map.on("dragstart zoomstart", () => (fitted = true)); // 使用者自己移動地圖後就不再自動縮放
-      }
-      map.invalidateSize();
-      draw();
-    } catch {
-      $(".park-canvas").hidden = true;
-      setText($(".park-status"), "地圖載入失敗（沒有網路），上方箭頭和距離仍可使用");
-    }
   }
   function closeGuide() {
     guide.hidden = true;
+    document.body.classList.remove("nav-split");
+    cancelAnimationFrame(rayRaf);
+    rayRaf = 0;
+    rayWant = rayShown = null;
     stopSim();
     stopGps();
     stopCompass();
@@ -574,7 +553,7 @@ ${fmtLL(p)}`)}`;
   }
   function startSim() {
     const start = { ...SIM_FROM };
-    const spot = { ...SIM_TO, acc: 8, alt: null, time: new Date().toISOString(), note: "林酒店（從台中中央公園走回去）", photo: null };
+    const spot = { ...SIM_TO, acc: 8, alt: null, time: new Date().toISOString(), note: "林酒店", photo: null };
     const total = distM(start, spot);
     sim = { spot, pos: start, heading: (bearing(start, spot) + 180) % 360, t: 0, total, speed: total / SIM_SECONDS, detourAt: 0, timer: null, done: 0 };
     openGuide("cur", true);
@@ -612,8 +591,7 @@ ${fmtLL(p)}`)}`;
       sim.done += dt;
       if (sim.done >= 3) {
         clearInterval(sim.timer);
-        setText($(".park-status"), "");
-        App.toast("模擬結束：按「返回」離開，到設定再按「模擬導引」可以重看");
+        App.toast("模擬結束：按「結束導引」離開，到設定再按「模擬導引」可以重看");
       }
     }
     draw();
@@ -678,7 +656,7 @@ ${fmtLL(p)}`)}`;
   $$(".spot-open").forEach((b) => b.addEventListener("click", () => openSpot(b.dataset.which || "cur")));
   $$(".spot-swap").forEach((b) => b.addEventListener("click", swap));
   $(".spotbar-undo").addEventListener("click", doUndo);
-  $(".spotbar-edit").addEventListener("click", () => openSpot("cur"));
+  $(".spotbar-edit").addEventListener("click", () => openSpot("cur", true));
   $(".park-close").addEventListener("click", closeGuide);
   $$(".spot-sim").forEach((b) => b.addEventListener("click", () => { stopSim(); startSim(); }));
   $(".park-compass").addEventListener("click", async () => {

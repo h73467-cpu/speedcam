@@ -132,7 +132,7 @@
         <button type="button" role="radio" data-value="owl2">貓頭鷹（印度）</button>
         <button type="button" role="radio" data-value="voice">全部語音</button>
       </div>
-      <p class="set-note">都是黃嘴角鴞的叫聲。台灣：台灣錄音的「嘟嘟」，500 公尺照野外節奏叫兩次、300 公尺每秒一次連叫四次。印度：印度錄音調成「嘟、嘟——」短長兩聲，300 公尺叫得更急。100 公尺才用語音說距離和速限。科技執法只提醒一次，一律用語音。可以按下面的「試聽」聽完整流程。</p>
+      <p class="set-note">都是黃嘴角鴞的叫聲。台灣：台灣錄音的「嘟嘟」，500 公尺照野外節奏叫兩次、300 公尺每秒一次連叫四次。印度：印度錄音調成「嘟、嘟——」短長兩聲，300 公尺叫得更急。100 公尺才用語音說距離和速限。科技執法也是同樣三段提醒。可以按下面的「試聽」聽完整流程。</p>
 
       <h3>語音風格</h3>
       <div class="seg" role="radiogroup" aria-label="語音風格" data-setting="voiceStyle">
@@ -165,8 +165,8 @@
         <div class="set-row spot-row-prev" hidden><span>上一次<small class="spot-sum-prev"></small></span><span class="set-btns"><button type="button" class="set-btn spot-open" data-which="prev">回到這裡</button><button type="button" class="set-btn spot-swap">換回這筆</button></span></div>
         <div class="set-row"><span>模擬導引<small>從台中中央公園走回林酒店，自己跑一遍（約 1 分鐘），看箭頭怎麼指</small></span><button type="button" class="set-btn spot-sim">模擬導引</button></div>
       </div>
-      <p class="set-note">按「記住這裡」（行車畫面的圖釘按鈕、開始畫面或這裡）就記下目前位置：停車處、飯店、登山口都可以。每次按都會蓋掉目前這筆，被蓋掉的留在「上一次」，按錯可以換回來。「回到這裡」會先顯示地圖讓你確認，可以加備註、拍照，再按「開始導引」。</p>
-      <p class="set-note">導引畫的是<b>直線方向</b>，不是沿著馬路或步道的路線。登山時請循原來的步道走，不要照直線穿越；GPS 不需要網路，沒有訊號也能定位；地圖底圖要網路，但看過的區域會存在手機裡（最多約 1,000 張圖），之後沒網路也看得到。出發前在確認頁看一下地圖，那一帶就存起來了。夜梟要開在前景才拿得到位置。</p>
+      <p class="set-note">按「記住這裡」（行車畫面的圖釘按鈕、開始畫面或這裡）就記下目前位置：停車處、飯店、登山口都可以。每次按都會蓋掉目前這筆，被蓋掉的留在「上一次」，按錯可以換回來。「回到這裡」會先用大字顯示目的地（有取名字就顯示名字，沒有就顯示記住的時間），按「確認」後畫面分成兩半：一半是測速，一半是導引線，從「目前位置」連到目的地，跟著你的方向轉，線朝正上方就是直走。</p>
+      <p class="set-note">導引畫的是<b>直線方向</b>，不是沿著馬路或步道的路線。登山時請循原來的步道走，不要照直線穿越。開車時用 GPS 的行進方向（車上的指南針會被干擾），走路時用手機指南針。GPS 不需要網路，沒有訊號也能定位。夜梟要開在前景才拿得到位置。</p>
 
       <h3>測速資料</h3>
       <div class="set-group">
@@ -246,43 +246,52 @@
       <button type="button" class="set-close set-close--plain spot-close">返回</button>
       <h2 class="spot-title">記住的位置</h2>
     </div>
-    <div class="spot-canvas"></div>
     <div class="spot-body">
-      <p class="spot-meta"></p>
-      <p class="spot-coord-row"><span class="spot-coord"></span><span class="set-btns"><button type="button" class="set-btn spot-copy">複製</button><button type="button" class="set-btn spot-line">LINE</button><button type="button" class="set-btn spot-share">分享</button></span></p>
-      <p class="set-warn spot-warn" hidden></p>
-      <p class="spot-status"></p>
-      <label class="spot-note-label">備註<input type="text" class="spot-note" maxlength="40" enterkeyhint="done" placeholder="例如：飯店、B2 柱子 C3、登山口"></label>
-      <div class="spot-photo-row">
-        <img class="spot-photo" alt="這個位置的照片" hidden>
-        <span class="set-btns"><button type="button" class="set-btn spot-shoot">拍照</button><button type="button" class="set-btn spot-unphoto" hidden>刪除照片</button></span>
+      <div class="spot-hero">
+        <b class="spot-name"></b>
+        <span class="spot-far"></span>
       </div>
-      <button type="button" class="spot-go">開始導引</button>
+      <button type="button" class="spot-go">確認，開始導引</button>
       <button type="button" class="set-btn spot-make-cur" hidden>設為目前位置</button>
+      <p class="set-warn spot-warn" hidden></p>
+      <details class="spot-more">
+        <summary>取名字（備註）、拍照、分享位置</summary>
+        <div class="spot-more-body">
+          <label class="spot-note-label">名字／備註（導引時顯示在目的地）<input type="text" class="spot-note" maxlength="40" enterkeyhint="done" placeholder="例如：飯店、B2 柱子 C3、登山口"></label>
+          <div class="spot-photo-row">
+            <img class="spot-photo" alt="這個位置的照片" hidden>
+            <span class="set-btns"><button type="button" class="set-btn spot-shoot">拍照</button><button type="button" class="set-btn spot-unphoto" hidden>刪除照片</button></span>
+          </div>
+          <p class="spot-meta"></p>
+          <p class="spot-coord-row"><span class="spot-coord"></span><span class="set-btns"><button type="button" class="set-btn spot-copy">複製</button><button type="button" class="set-btn spot-line">LINE</button><button type="button" class="set-btn spot-share">分享</button></span></p>
+        </div>
+      </details>
     </div>
   </div>
 
   <!-- 回到記住的位置：導引 -->
-  <div id="park" class="sheet" hidden>
-    <div class="set-head">
-      <button type="button" class="set-close set-close--plain park-close">返回</button>
-      <h2 class="park-title">回到記住的位置</h2>
-    </div>
-    <div class="park-guide">
-      <div class="park-dial"><span class="park-arrow is-idle" aria-hidden="true"></span></div>
+  <!-- 和行車畫面各佔一半（直放：下半；橫放：右半） -->
+  <div id="park" hidden>
+    <div class="park-head">
       <div class="park-info">
         <b class="park-dist">--</b>
         <span class="park-turn">等待 GPS 定位…</span>
-        <small class="park-hint"></small>
-        <small class="park-alt"></small>
-        <small class="park-when"></small>
       </div>
+      <img class="park-photo" alt="這個位置的照片" hidden>
+      <button type="button" class="park-close">結束導引</button>
     </div>
-    <div class="park-extra" hidden><img class="park-photo" alt="這個位置的照片" hidden><span class="park-note"></span></div>
-    <p class="park-warn">箭頭是直線方向，不是路線。登山請循原步道走，不要照直線穿越。</p>
-    <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
-    <p class="park-status"></p>
-    <div class="park-canvas"></div>
+    <div class="park-stage">
+      <span class="park-ray" aria-hidden="true"><i></i></span>
+      <span class="park-dest"><b class="park-dest-name"></b><i class="park-dest-ico"></i></span>
+      <span class="park-me"><i></i><b>目前位置</b></span>
+    </div>
+    <div class="park-foot">
+      <small class="park-hint"></small>
+      <small class="park-alt"></small>
+      <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
+      <p class="park-status"></p>
+      <small class="park-warn">線是直線方向，不是路線。登山請循原步道走。</small>
+    </div>
   </div>
 
   <!-- 分享標記 -->

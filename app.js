@@ -27,7 +27,7 @@
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
     ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
-    ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，150 公尺前提醒一次；市區太吵可以關掉", true],
+    ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／100 公尺各提醒一次；市區太吵可以關掉", true],
     ["alert", "beep", "警示音", "", true],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
     ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
@@ -100,8 +100,7 @@
   }
 
   // ---------------- 行車狀態 ----------------
-  const THRESHOLDS = [500, 300, 100];
-  const TECH_THRESHOLDS = [150]; // 科技執法多在市區路口，只提醒一次
+  const THRESHOLDS = [500, 300, 100]; // 科技執法也一樣三次：車速快時 150 公尺才講，語音還沒講完就到了
   const state = {
     mode: null, // "demo" | "gps"
     paused: false,
@@ -170,7 +169,7 @@
   // 經過 500 / 300 / 100 公尺時各提醒一次
   function checkAlerts() {
     if (state.distance == null) return;
-    const list = state.kind === "tech" ? TECH_THRESHOLDS : THRESHOLDS;
+    const list = THRESHOLDS;
     for (const t of list) {
       if (state.distance <= t && !state.alerted.has(t)) {
         // 一次跳過好幾個門檻時，只提醒最近的那個
@@ -182,10 +181,10 @@
   }
 
   // 貓頭鷹模式：500 公尺叫聲（慢）→ 300 公尺叫聲（快，越來越近的感覺）→ 100 公尺才用語音說距離
-  // 科技執法只提醒一次，直接用語音
+  // 科技執法也是同樣三段
   function alertAt(meters) {
     if (settings.vibrate && navigator.vibrate) navigator.vibrate(meters <= 100 ? [200, 100, 200] : 200);
-    const owl = OWL_SOUNDS[settings.alertSound] && state.kind !== "tech";
+    const owl = OWL_SOUNDS[settings.alertSound];
     if (owl && meters >= 500) return playOwl("slow");
     if (owl && meters >= 300) return playOwl("fast");
     if (settings.beep) beep(meters <= 100 ? 2 : 1);
@@ -942,18 +941,22 @@
   };
 
   // ---------------- 開始 ----------------
+  // 要在使用者按下的當下呼叫（語音、螢幕常亮要靠這一下解鎖）；已經在行車中就不動
+  function startDrive(mode) {
+    unlockAudio();
+    el.start.hidden = true;
+    if (state.mode) return;
+    state.mode = mode;
+    state.tripStart = Date.now();
+    setText(el.mode, state.mode === "demo" ? "模擬行車" : "");
+    syncWakeLock();
+    if (state.mode === "demo") startDemo();
+    else startGps();
+    render();
+  }
+  window.NightOwl.startDrive = startDrive;
   el.start.querySelectorAll("button[data-mode]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      unlockAudio();
-      state.mode = btn.dataset.mode;
-      state.tripStart = Date.now();
-      setText(el.mode, state.mode === "demo" ? "模擬行車" : "");
-      el.start.hidden = true;
-      syncWakeLock();
-      if (state.mode === "demo") startDemo();
-      else startGps();
-      render();
-    });
+    btn.addEventListener("click", () => startDrive(btn.dataset.mode));
   });
 
   buildSettings();
