@@ -1,10 +1,10 @@
 {
  "version": "fd8ac3cdfa26",
- "built": "2026-12-09 13:04",
+ "built": "2026-12-10 17:03",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
-  "modified": "2026-12-08"
+  "modified": "2026-12-10"
  },
  "files": {
   "freeway": {
@@ -304,7 +304,7 @@
    "kind": "tech",
    "count": 79,
    "dataset": "135957",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "newtaipei-sec",
@@ -312,7 +312,7 @@
    "kind": "section",
    "count": 25,
    "dataset": "126156",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "taoyuan-tech",
@@ -320,7 +320,7 @@
    "kind": "tech",
    "count": 138,
    "dataset": "178168",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "hsinchu-city-tech",
@@ -376,7 +376,7 @@
    "kind": "tech",
    "count": 57,
    "dataset": "172905",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "changhua-sec",
@@ -384,7 +384,7 @@
    "kind": "section",
    "count": 1,
    "dataset": "178161",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "nantou-sec",
@@ -392,7 +392,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "171261",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "chiayi-tech",
@@ -408,7 +408,7 @@
    "kind": "tech",
    "count": 64,
    "dataset": "139129",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "yunlin-tech",
@@ -416,7 +416,7 @@
    "kind": "tech",
    "count": 22,
    "dataset": "178357",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "kaohsiung-cross",
@@ -488,7 +488,7 @@
    "kind": "tech",
    "count": 9,
    "dataset": "178121",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "kinmen-sec",
@@ -496,7 +496,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "178120",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   },
   {
    "key": "freeway-red",
@@ -504,7 +504,7 @@
    "kind": "tech",
    "count": 10,
    "dataset": "100856",
-   "fetched": "2026-12-09"
+   "fetched": "2026-12-10"
   }
  ],
  "skipped": 0
