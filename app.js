@@ -1,6 +1,6 @@
 // 夜梟 駕駛介面
 // GPS：真實車速＋警政署測速資料＋自建標記，依行進方向找出前方的測速點
-// 模擬行車：假的測速點，時間加速 4 倍，用來看畫面和提醒效果
+// 模擬行車：假的測速點，時間加速 4 倍；開始畫面已拿掉，只剩「模擬導引」用來顯示上半的測速畫面
 (() => {
   "use strict";
 
@@ -21,6 +21,7 @@
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
     ["display", "showPark", "記住這裡按鈕", "行車畫面和開始畫面的「記住這裡」：按一下記住目前位置（停車處、飯店、登山口）。關掉後仍可在下面「記住的位置」記住、回到這裡", true],
+    ["display", "navAuto", "導引時走路自動全螢幕", "回到記住的位置時：走路（1 分半都低於 10 km/h）導引改成全螢幕，開車時分成測速＋導引兩半。導引畫面右上的按鈕也可以自己切換", true],
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
@@ -839,9 +840,22 @@
       ? `⚠ 這些縣市的科技執法／區間資料超過 ${STALE_DAYS} 天沒更新：${stale.map(([c, d]) => `${c}（${fmtDate(d)}）`).join("、")}。請在電腦上執行 scripts/update-local.ps1，或確認每週排程有在跑。`
       : "";
     const cell = (v) => (v ? `<span>${v}</span>` : `<span class="is-none">—</span>`);
+    // 縣市名旁：最近一次更新新增／移除幾筆
+    const diff = (c) => {
+      const out = [];
+      if (c.added) out.push(`<b class="is-add">+${c.added}</b>`);
+      if (c.removed) out.push(`<b class="is-del">−${c.removed}</b>`);
+      return out.length ? `<small class="cov-diff">${out.join(" ")}</small>` : "";
+    };
     $(".cov-list").innerHTML = meta.coverage.map((c) =>
-      `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.tech)}${cell(c.section)}</div>`
+      `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}${diff(c)}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.tech)}${cell(c.section)}</div>`
     ).join("");
+    const hasDiff = meta.coverage.some((c) => c.added || c.removed);
+    const add = meta.coverage.reduce((n, c) => n + (c.added || 0), 0);
+    const del = meta.coverage.reduce((n, c) => n + (c.removed || 0), 0);
+    const when = meta.diffAt ? fmtDate(meta.diffAt.slice(0, 10)) : "";
+    setText($(".cov-diff-note"), !meta.diffAt ? "每天自動更新後，縣市名旁會顯示這次新增（+）、移除（−）幾筆。"
+      : hasDiff ? `最近一次有變動：${when} 更新，全國新增 ${add} 筆、移除 ${del} 筆（縣市名旁的 +／−）。` : `${when} 更新，各縣市筆數沒有變動。`);
   }
 
   async function syncData({ silent = false } = {}) {
@@ -881,6 +895,29 @@
   $(".hud-set").addEventListener("click", openSettings);
   $(".start-map").addEventListener("click", () => window.NightOwlMarks.openMap());
   $(".start-set").addEventListener("click", openSettings);
+
+  // 關閉夜梟：先停掉定位、語音、螢幕常亮、導引，再試著關掉視窗
+  // 大部分手機瀏覽器（含加到主畫面的 App）不讓網頁自己關掉，關不掉就顯示「已關閉」畫面，請使用者從多工畫面滑掉
+  function quitApp() {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    clearInterval(demoTimer);
+    demoTimer = null;
+    window.NightOwlPark?.close();
+    Object.assign(state, { mode: null, paused: false, speed: null, distance: null, limit: null, road: null });
+    setGps("idle");
+    syncWakeLock();
+    window.close();
+    setTimeout(() => {
+      document.querySelectorAll(".sheet:not([hidden])").forEach((n) => (n.hidden = true));
+      el.start.hidden = true;
+      el.paused.hidden = true;
+      $("#closed").hidden = false;
+    }, 300);
+  }
+  $(".start-quit").addEventListener("click", quitApp);
+  $(".closed-reopen").addEventListener("click", () => location.reload());
   $(".set-close").addEventListener("click", () => (el.settings.hidden = true));
   $(".set-marks").addEventListener("click", () => window.NightOwlMarks.openList());
   $(".set-map").addEventListener("click", () => window.NightOwlMarks.openMap());

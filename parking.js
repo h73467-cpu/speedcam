@@ -3,7 +3,7 @@
 //   被蓋掉的那筆留成「上一次」，按完 8 秒內可以復原，之後也能在設定頁換回來
 // - 每筆可以加備註、一張照片（縮小後存在手機）
 // - 回到這裡：先用全黑大字顯示目的地（有名字顯示名字，沒有就顯示記住的時間），按「確認」才開導引
-//   導引和行車畫面各佔一半：一條線從「目前位置」連到目的地，跟著行進方向轉
+//   導引可以和行車畫面各佔一半，或全螢幕（走路時自動）：一條線從「目前位置」連到目的地，跟著行進方向轉，越近線越短
 //   是直線方向＋距離＋高度差，不是沿著馬路／步道的路線；不受行車安全鎖限制
 // 對外：window.NightOwlPark = { hud, get }
 window.NightOwlPark = (() => {
@@ -198,7 +198,7 @@ ${fmtLL(p)}`)}`;
   // 圖示（不用 emoji／特殊字元：各家手機字型畫出來不一樣）
   const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.6 7.5 13.5 7.5 13.5s7.5-7.9 7.5-13.5A7.5 7.5 0 0 0 12 1.5Zm0 10.3a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z"/></svg>';
   $$(".pin-ico").forEach((n) => (n.innerHTML = PIN_SVG));
-  $(".park-dest-ico").innerHTML = PIN_SVG;
+  $(".park-pin").innerHTML = PIN_SVG;
 
   // 目的地名稱：有取名字（備註）就用名字，沒有就用記住的時間
   function destName(s) {
@@ -406,11 +406,15 @@ ${fmtLL(p)}`)}`;
     walk = { heading: null, anchor: null, driveAt: 0 };
   }
 
-  // ---------------- 導引畫面（和行車畫面各一半） ----------------
-  // 「目前位置」在中間，線往目的地的方向畫出去；線朝正上方＝直走
+  // ---------------- 導引畫面（分半／全螢幕） ----------------
+  // 線從「目前位置」連到目的地，跟著你的方向轉；線朝正上方＝直走
+  // 一開始線撐滿導引區（依角度算最長能畫多長，斜的時候用對角），越走越近線就越短
   let target = "cur";
   let rayWant = null, rayShown = null, rayRaf = 0; // 線的角度（螢幕上，0＝正上方），慢慢轉過去不要跳
+  let fracWant = 1, fracShown = 1; // 線的長度（撐滿＝1），也慢慢變
+  let farthest = 0; // 這次導引看過最遠的距離：線撐滿時的距離
   let arrivedSaid = false;
+  const PAD_X = 34, PAD_Y = 46, MIN_LEN = 56; // 兩端留給藍點、圖釘的空間；最短的線
 
   function placeRay() {
     rayRaf = 0;
@@ -418,35 +422,57 @@ ${fmtLL(p)}`)}`;
     if (rayShown == null) rayShown = rayWant;
     const diff = ((rayWant - rayShown + 540) % 360) - 180;
     rayShown = Math.abs(diff) < 0.5 ? rayWant : rayShown + diff * 0.25;
+    const df = fracWant - fracShown;
+    fracShown = Math.abs(df) < 0.003 ? fracWant : fracShown + df * 0.2;
     const stage = $(".park-stage");
     const w = stage.clientWidth, h = stage.clientHeight;
-    const dest = $(".park-dest");
-    const dw = dest.offsetWidth, dh = dest.offsetHeight;
-    // 線的中點在畫面中間：朝上時「目前位置」在下、目的地在上；長度留位置給兩端的字
-    const r = Math.max(40, Math.min(w - 60, h - Math.min(dh, 60) - 50));
     const a = rad(rayShown);
     const sx = Math.sin(a), sy = -Math.cos(a);
+    const fit = Math.max(20, Math.min(
+      Math.abs(sx) > 1e-3 ? (w - 2 * PAD_X) / Math.abs(sx) : Infinity,
+      Math.abs(sy) > 1e-3 ? (h - 2 * PAD_Y) / Math.abs(sy) : Infinity,
+    ));
+    const r = Math.max(Math.min(MIN_LEN, fit), fit * fracShown);
+    // 線的中點在畫面中間：越近兩端一起往中間收
     const px = w / 2 - (sx * r) / 2, py = h / 2 - (sy * r) / 2; // 目前位置
+    const ex = px + sx * r, ey = py + sy * r; // 目的地
     const ray = $(".park-ray");
     ray.style.height = `${r}px`;
     ray.style.left = `${px}px`;
     ray.style.top = `${py}px`;
     ray.style.transform = `translate(-50%, -100%) rotate(${rayShown}deg)`;
-    $(".park-me").style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%)`;
-    // 目的地名稱放在線的尾端外側，字保持正的；超出邊界就往內收
-    const ex = px + sx * (r + 6), ey = py + sy * (r + 6);
-    let x = ex - dw / 2 + (Math.sin(a) * dw) / 2, y = ey - dh / 2 - (Math.cos(a) * dh) / 2;
-    x = Math.max(4, Math.min(w - dw - 4, x));
-    y = Math.max(4, Math.min(h - dh - 4, y));
-    dest.style.transform = `translate(${x}px, ${y}px)`;
-    if (rayShown !== rayWant) rayRaf = requestAnimationFrame(placeRay);
+    $(".park-me").style.transform = `translate(${px}px, ${py}px)`;
+    // 圖釘的尖端在線的尾端
+    $(".park-pin").style.transform = `translate(${ex - 20}px, ${ey - 37}px)`;
+    // 名字放在圖釘旁邊、離開線的那一側；超出邊界就往內收
+    const name = $(".park-dest-name");
+    const nw = name.offsetWidth, nh = name.offsetHeight;
+    // 旁邊放不下時改放圖釘上方或下方（線從下面來就放上面，反之放下面）
+    let x = sx >= -0.05 ? ex + 22 : ex - 22 - nw;
+    let y = ey - 20 - nh / 2;
+    if (x < 4 || x + nw > w - 4) {
+      x = ex - nw / 2;
+      y = sy < 0 ? ey - 40 - nh : ey + 6;
+    }
+    x = Math.max(4, Math.min(w - nw - 4, x));
+    y = Math.max(2, Math.min(h - nh - 2, y));
+    name.style.transform = `translate(${x}px, ${y}px)`;
+    if (rayShown !== rayWant || fracShown !== fracWant) rayRaf = requestAnimationFrame(placeRay);
   }
-  function setRay(deg) {
+  function setRay(deg, frac = 1) {
     rayWant = deg == null ? null : (deg + 360) % 360;
+    fracWant = Math.max(0, Math.min(1, frac));
     guide.classList.toggle("is-idle", rayWant == null);
     if (rayWant != null && !rayRaf) rayRaf = requestAnimationFrame(placeRay);
   }
-  window.addEventListener("resize", () => { if (!guide.hidden && rayWant != null) { rayShown = rayWant; placeRay(); } });
+  function snapRay() {
+    if (guide.hidden || rayWant == null) return;
+    cancelAnimationFrame(rayRaf);
+    rayShown = rayWant;
+    fracShown = fracWant;
+    placeRay();
+  }
+  window.addEventListener("resize", snapRay);
 
   function facingNow() {
     const fresh = compass != null && Date.now() - compassAt < 3000;
@@ -466,51 +492,119 @@ ${fmtLL(p)}`)}`;
       setText($(".park-dist"), "--");
       setText($(".park-turn"), "等待 GPS 定位…");
       setText($(".park-hint"), "");
-      setText($(".park-alt"), "");
       setRay(null);
       return;
     }
     const d = distM(me, spot);
     const b = bearing(me, spot);
+    farthest = Math.max(farthest, d);
+    const frac = farthest > 0 ? d / farthest : 1;
     setText($(".park-dist"), fmtDist(d));
     const f = facingNow();
+    guide.classList.toggle("is-north", !f);
+    // 高度差（登山用）：GPS 高度誤差約 10～20 公尺，差太少就不講
+    const dh = Number.isFinite(spot.alt) && Number.isFinite(me.alt) ? spot.alt - me.alt : null;
+    const alt = dh == null || Math.abs(dh) < 20 ? "" : `目的地${dh > 0 ? "高" : "低"}約 ${Math.round(Math.abs(dh))} 公尺`;
+    const hint = (...parts) => setText($(".park-hint"), parts.filter(Boolean).join("・"));
     if (d < Math.max(30, (me.acc || 0) * 0.8)) {
       setText($(".park-turn"), "已到附近");
-      setText($(".park-hint"), "GPS 有 10～30 公尺誤差，請看看四周");
+      hint("GPS 有 10～30 公尺誤差，請看看四周");
       setRay(null);
       guide.classList.add("is-here");
       if (!arrivedSaid && !sim) { arrivedSaid = true; App.speak?.("已到達附近"); }
-    } else {
-      guide.classList.remove("is-here");
-      if (d > 60) arrivedSaid = false;
-      if (!f) {
-        setRay(b); // 沒有方向：北方朝上畫
-        setText($(".park-turn"), `在你的${compassName(b)}方`);
-        setText($(".park-hint"), `北方朝上・${orientOn ? "開始移動後線會跟著你的方向轉" : "按「指南針」，或開始移動，線就會跟著你的方向轉"}`);
-      } else {
-        const rel = (b - f.deg + 360) % 360;
-        setRay(rel);
-        const t = turnText(rel);
-        setText($(".park-turn"), t.big);
-        setText($(".park-hint"), `${t.small}・${f.src}・${ago(spot.time)}記住`);
-      }
+      return;
     }
-    // 高度差（登山用）：GPS 高度誤差約 10～20 公尺，差太少就不講
-    const dh = Number.isFinite(spot.alt) && Number.isFinite(me.alt) ? spot.alt - me.alt : null;
-    setText($(".park-alt"), dh == null || Math.abs(dh) < 20 ? "" : `目的地比你${dh > 0 ? "高" : "低"}約 ${Math.round(Math.abs(dh))} 公尺`);
+    guide.classList.remove("is-here");
+    if (d > 60) arrivedSaid = false;
+    if (!f) {
+      setRay(b, frac); // 沒有方向：北方朝上畫
+      setText($(".park-turn"), `在你的${compassName(b)}方`);
+      hint(orientOn ? "北方朝上，開始移動後線會跟著你轉" : "北方朝上，按「指南針」或開始移動，線會跟著你轉", alt);
+    } else {
+      const rel = (b - f.deg + 360) % 360;
+      setRay(rel, frac);
+      const t = turnText(rel);
+      setText($(".park-turn"), t.big);
+      hint(t.small, f.src, alt);
+    }
+  }
+
+  // ---------------- 分半（測速＋導引）／全螢幕導引 ----------------
+  // 手動：按導引畫面右上的按鈕切換，沒開自動時會記住
+  // 自動（設定「導引時走路自動全螢幕」）：走路（1 分半都低於 10 km/h）→ 全螢幕；開車（連續 3 秒 15 km/h 以上）→ 分半
+  //   只在「走路↔開車」改變的那一刻切換，所以手動切過之後不會馬上被切回去；停紅燈不會切
+  const S = App.settings;
+  const WALK_KMH = 10, DRIVE_KMH = 15, TO_WALK_MS = 90000, TO_DRIVE_MS = 3000;
+  const ICON_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const ICON_SPLIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16"/></svg>';
+  let view = "split";
+  let moveState = "walk", fastAt = 0, driveFrom = 0, viewTimer = 0;
+
+  function setView(v) {
+    view = v;
+    document.body.classList.toggle("nav-split", v === "split");
+    document.body.classList.toggle("nav-full", v === "full");
+    const btn = $(".park-view");
+    btn.innerHTML = v === "full" ? ICON_SPLIT : ICON_FULL;
+    btn.setAttribute("aria-label", v === "full" ? "分成測速＋導引兩半" : "導引全螢幕");
+    snapRay();
+    mini();
+  }
+  function autoView() {
+    if (guide.hidden || sim) return;
+    const v = App.state.speed;
+    if (v == null) return; // 沒有 GPS（隧道、地下室）就維持原狀
+    const now = Date.now();
+    if (v >= WALK_KMH) fastAt = now;
+    if (v >= DRIVE_KMH) driveFrom = driveFrom || now;
+    else driveFrom = 0;
+    let next = moveState;
+    if (driveFrom && now - driveFrom >= TO_DRIVE_MS) next = "drive";
+    else if (now - fastAt >= TO_WALK_MS) next = "walk";
+    if (next === moveState) return;
+    moveState = next;
+    if (S.navAuto) setView(next === "drive" ? "split" : "full");
+  }
+  $(".park-view").addEventListener("click", () => {
+    setView(view === "full" ? "split" : "full");
+    if (!S.navAuto) { S.navView = view; App.saveSettings(); }
+  });
+
+  // 角落小車速；全螢幕時接近測速點在上方跳出警示（語音、叫聲照常）
+  const KIND = { camera: "測速照相", section: "區間測速", tech: "科技執法", mobile: "移動式測速", mine: "自建測速點" };
+  function mini() {
+    if (guide.hidden) return;
+    const st = App.state;
+    setText($(".park-speed b"), st.speed == null ? "--" : String(Math.round(st.speed)));
+    const cam = $(".park-cam");
+    const show = view === "full" && st.distance != null && st.distance <= 500;
+    if (cam.hidden === show) { cam.hidden = !show; snapRay(); }
+    if (!show) return;
+    const m = Math.max(0, Math.round(st.distance / 10) * 10);
+    setText(cam, `前方 ${m} 公尺・${KIND[st.kind] || "測速點"}${st.limit != null ? `・速限 ${st.limit}` : ""}`);
+    cam.classList.toggle("is-near", st.distance <= 100 || (st.limit != null && st.speed != null && st.speed > st.limit));
   }
 
   function openGuide(which = "cur", simulate = false) {
     const spot = simulate ? sim.spot : get(which);
     if (!spot) return App.toast("還沒有記住任何位置");
     target = which;
-    // 關掉蓋在上面的全畫面頁（設定等），露出上半的行車畫面；還沒開始行車就順便開始
+    // 關掉蓋在上面的全畫面頁（設定等），露出行車畫面；還沒開始行車就順便開始
     $$(".sheet:not([hidden])").forEach((n) => (n.hidden = true));
     App.startDrive?.(simulate ? "demo" : "gps");
     guide.hidden = false;
-    document.body.classList.add("nav-split");
     rayShown = null;
+    fracShown = fracWant = 1;
+    farthest = 0;
     arrivedSaid = false;
+    // 一開始用哪種畫面：模擬導引是走路 → 全螢幕；自動 → 看現在的車速；沒開自動 → 上次選的
+    const v = App.state.speed;
+    moveState = v != null && v >= WALK_KMH ? "drive" : "walk";
+    fastAt = moveState === "drive" ? Date.now() : 0;
+    driveFrom = 0;
+    setView(simulate ? "full" : S.navAuto ? (moveState === "drive" ? "split" : "full") : S.navView === "full" ? "full" : "split");
+    clearInterval(viewTimer);
+    viewTimer = setInterval(autoView, 1000);
     const img = $(".park-photo");
     img.hidden = !spot.photo;
     if (spot.photo) img.src = spot.photo;
@@ -528,7 +622,8 @@ ${fmtLL(p)}`)}`;
   }
   function closeGuide() {
     guide.hidden = true;
-    document.body.classList.remove("nav-split");
+    document.body.classList.remove("nav-split", "nav-full");
+    clearInterval(viewTimer);
     cancelAnimationFrame(rayRaf);
     rayRaf = 0;
     rayWant = rayShown = null;
@@ -635,6 +730,7 @@ ${fmtLL(p)}`)}`;
 
   // ---------------- 行車畫面按鈕、開始畫面、設定頁 ----------------
   function hud() {
+    mini();
     const cur = get("cur");
     setText($(".hud-park-sub"), cur ? `已記住：${ago(cur.time)}` : "");
   }
@@ -666,5 +762,5 @@ ${fmtLL(p)}`)}`;
   refresh();
   setInterval(() => { refresh(); draw(); }, 30000);
 
-  return { hud, get: () => get("cur") };
+  return { hud, get: () => get("cur"), close: () => { if (!guide.hidden) closeGuide(); } };
 })();

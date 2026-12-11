@@ -269,14 +269,20 @@ body.mark-two .mark-btn--mobile { display: block; }
 }
 
 /* ================= 開始畫面／暫停 ================= */
-#start, #paused {
+#start, #paused, #closed {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.88);
+  place-items: safe center;
+  overflow-y: auto; /* 按鈕多、手機矮時可以捲，不會有按鈕被擠出畫面 */
+  padding: calc(var(--safe-t) + 64px) 24px calc(var(--safe-b) + 24px);
+  background: #000;
+}
+#closed { z-index: 90; }
+.start-corner {
+  position: absolute; top: calc(var(--safe-t) + 10px); right: calc(var(--safe-r) + 12px);
+  display: flex; gap: 6px; z-index: 1;
 }
 .start-card { width: min(100%, 420px); text-align: center; }
 .start-card h2 { margin: 0 0 8px; font-size: calc(28px * var(--s)); font-weight: 600; letter-spacing: 0.1em; }
@@ -438,6 +444,10 @@ body.mark-two .mark-btn--mobile { display: block; }
 .cov-row .is-none { color: #5e574b; }
 .cov-row .is-warn { color: #e0a040; font-size: 0.75em; line-height: 1.2; }
 .cov-date.is-old { color: #e0a040; }
+.cov-diff { margin-left: 8px; font-size: 0.8em; white-space: nowrap; }
+.cov-diff b { font-weight: 600; }
+.cov-diff .is-add { color: #6fcf7f; }
+.cov-diff .is-del { color: #e07a6a; }
 
 /* ================= 提示 ================= */
 #toast {
@@ -603,7 +613,7 @@ body.is-locked .lock-cover { display: grid; }
 #share { z-index: 64; }
 #receive { z-index: 65; }
 
-/* ================= 回到記住的位置：導引（和行車畫面各一半） ================= */
+/* ================= 回到記住的位置：導引（分半：和行車畫面各一半；全螢幕） ================= */
 body.nav-split #hud { bottom: 50%; padding-bottom: 8px; }
 body.nav-split .hud-eyes, body.nav-split .hud-mark, body.nav-split .hud-park { display: none; }
 body.nav-split .hud-speed-num { font-size: min(34vw, 17svh); }
@@ -621,55 +631,65 @@ body.nav-split .hud-top { min-height: 40px; }
   body.nav-split .hud-speed-num { font-size: min(36vh, 20vw); }
   #park { top: 0; left: 50%; border-top: 0; border-left: 2px solid #1d2a40; padding-top: calc(var(--safe-t) + 10px); }
 }
-.park-head { display: flex; align-items: center; gap: 12px; }
-.park-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
+/* 全螢幕：導引蓋住整個畫面（行車畫面照常在背後跑，測速提醒照常） */
+body.nav-full #park { top: 0; left: 0; border: 0; padding-top: calc(var(--safe-t) + 10px); }
+.park-head { display: flex; align-items: center; gap: 10px; }
+.park-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; }
 .park-dist { font-size: calc(30px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .park-turn { font-size: calc(22px * var(--s)); font-weight: 600; }
-.park-photo { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
-.park-close {
-  flex: none; padding: 10px 14px; border: 1px solid #2a2218; border-radius: 12px;
+.park-speed { display: none; flex: none; flex-direction: column; align-items: center; line-height: 1; padding: 4px 8px; border: 1px solid #1d2a40; border-radius: 10px; }
+.park-speed b { font-size: calc(26px * var(--s)); font-variant-numeric: tabular-nums; }
+.park-speed small { font-size: 11px; color: var(--muted); }
+body.nav-full .park-speed { display: flex; }
+.park-photo { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
+.park-close, .park-view {
+  flex: none; padding: 10px 12px; border: 1px solid #2a2218; border-radius: 12px;
   background: #0b0906; color: var(--muted); font-size: calc(15px * var(--s)); cursor: pointer;
 }
+.park-view { display: flex; align-items: center; padding: 8px 10px; }
+.park-view svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* 全螢幕時接近測速點：上方一條警示 */
+.park-cam {
+  margin: 0 0 8px; padding: 8px 12px; border-radius: 12px;
+  background: #3a2604; color: #ffd27a; font-size: calc(20px * var(--s)); font-weight: 700; text-align: center;
+}
+.park-cam[hidden] { display: none; }
+.park-cam.is-near { background: #5a1010; color: #fff; }
 .park-stage { position: relative; flex: 1; min-height: 120px; overflow: hidden; }
-/* 線：從中間（目前位置）往上畫，整條依角度旋轉；尾端是箭頭 */
+/* 線：從「目前位置」畫到目的地，整條依角度旋轉 */
 .park-ray {
-  position: absolute; left: 50%; top: 50%;
+  position: absolute; left: 0; top: 0;
   width: 6px; border-radius: 3px;
-  background: linear-gradient(to top, rgba(255, 180, 58, 0.35), var(--amber));
+  background: linear-gradient(to top, rgba(255, 180, 58, 0.3), var(--amber));
   transform-origin: 50% 100%;
 }
-.park-ray i {
-  position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
-  border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 22px solid var(--amber);
+.park-pin { position: absolute; left: 0; top: 0; width: 40px; height: 40px; pointer-events: none; }
+.park-pin svg { display: block; width: 100%; height: 100%; fill: var(--amber); filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
+.park-dest-name {
+  position: absolute; left: 0; top: 0; max-width: 60%;
+  padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.75);
+  font-size: calc(15px * var(--s)); font-weight: 600; color: var(--text); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
-.park-dest {
-  position: absolute; left: 0; top: 0;
-  display: inline-flex; align-items: center; gap: 6px;
-  max-width: 75%; padding: 4px 10px; border-radius: 10px;
-  background: rgba(0, 0, 0, 0.75);
-  font-size: calc(20px * var(--s)); font-weight: 700; color: var(--text); line-height: 1.25;
-}
-.park-dest b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.park-dest-ico { flex: none; width: 1.3em; height: 1.3em; }
-.park-dest-ico svg { display: block; width: 100%; height: 100%; fill: #3a8bff; }
-.park-me {
-  position: absolute; left: 0; top: 0;
-  display: flex; flex-direction: column; align-items: center; pointer-events: none;
-}
-.park-me i { width: 22px; height: 22px; border-radius: 50%; background: #3aa0ff; border: 3px solid #fff; box-shadow: 0 0 10px rgba(58, 160, 255, 0.6); }
-.park-me b { position: absolute; top: 28px; white-space: nowrap; font-size: calc(15px * var(--s)); font-weight: 600; color: #8fc2ff; background: rgba(0, 0, 0, 0.7); padding: 0 6px; border-radius: 6px; }
-/* 沒有定位、已到附近：不畫線，目的地名稱放中間上方 */
+.park-me { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.park-dot { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; background: #3aa0ff; border: 3px solid #fff; box-shadow: 0 0 10px rgba(58, 160, 255, 0.6); }
+/* 朝向的扇形：畫面上方＝你面向的方向；北方朝上（還不知道方向）時不畫 */
+.park-cone { position: absolute; left: -26px; top: -44px; width: 52px; height: 44px; background: radial-gradient(ellipse at 50% 100%, rgba(58, 160, 255, 0.55), rgba(58, 160, 255, 0) 75%); clip-path: polygon(50% 100%, 0 0, 100% 0); }
+#park.is-north .park-cone { display: none; }
+/* 沒有定位、已到附近：不畫線 */
 #park.is-idle .park-ray { display: none; }
-#park.is-idle .park-dest { transform: translate(-50%, 8px) !important; left: 50%; }
-#park.is-idle .park-me { transform: translate(-50%, -50%) !important; left: 50%; top: 60%; }
-#park.is-here .park-me i { background: var(--amber); box-shadow: 0 0 18px var(--amber-glow); }
+#park.is-idle .park-pin { display: none; }
+#park.is-idle .park-dest-name { transform: translate(-50%, 0) !important; left: 50%; top: 12px; max-width: 90%; font-size: calc(20px * var(--s)); }
+#park.is-idle .park-me { transform: none !important; left: 50%; top: 55%; }
+#park.is-idle .park-cone { display: none; }
+#park.is-here .park-dot { background: var(--amber); box-shadow: 0 0 18px var(--amber-glow); }
 .park-foot { display: flex; flex-direction: column; gap: 4px; }
-.park-hint, .park-alt, .park-warn { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
-.park-hint:empty, .park-alt:empty { display: none; }
-.park-alt { color: var(--amber) !important; }
-.park-warn { font-size: calc(12px * var(--s)); }
+.park-hint { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
+.park-hint:empty { display: none; }
+.park-hint b { color: var(--amber); font-weight: 600; }
 .park-status { margin: 0; color: var(--red); font-size: 15px; }
 .park-status:empty { display: none; }
+.spot-line-note { color: var(--muted); font-size: calc(13px * var(--s)); text-align: center; }
 .start-card .start-spot { border-color: #2a7bff; color: #fff; }
 .start-card .start-spot .pin-ico { width: 24px; height: 24px; margin-right: 8px; vertical-align: -4px; }
 .start-card .start-spot small, .start-card .start-back small { color: #8fa3c4; }

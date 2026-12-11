@@ -78,15 +78,30 @@
 
   <!-- 開始畫面（點一下才能啟用語音、螢幕常亮） -->
   <div id="start" hidden>
+    <div class="start-corner">
+      <button type="button" class="hud-gear start-set" aria-label="設定">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+      <button type="button" class="hud-gear start-quit" aria-label="關閉夜梟">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>
+      </button>
+    </div>
     <div class="start-card">
       <h2>開始行車</h2>
       <p class="start-data">讀取測速資料…</p>
       <button type="button" class="start-spot spot-save" data-show="showPark"><b class="pin-ico"></b>記住這裡<small>停車處、飯店、登山口，之後可以回到這裡</small></button>
       <button type="button" class="start-back spot-open" data-which="cur" data-show="showPark" hidden>回到記住的位置<small class="start-back-sum"></small></button>
       <button type="button" data-mode="gps" class="start-primary">使用 GPS<small>真實車速・接近測速點語音提醒</small></button>
-      <button type="button" data-mode="demo">模擬行車<small>假資料・時間加速 4 倍，看畫面和提醒效果</small></button>
       <button type="button" class="start-map">先看地圖<small>停車時規劃、整理自建標記</small></button>
-      <button type="button" class="start-set">設定<small>模擬導引、語音、畫面顯示</small></button>
+    </div>
+  </div>
+
+  <!-- 已關閉：瀏覽器不讓網頁自己關掉視窗時，停掉定位、語音、螢幕常亮，請使用者滑掉 -->
+  <div id="closed" hidden>
+    <div class="start-card">
+      <h2>夜梟已關閉</h2>
+      <p>定位、語音、螢幕常亮都已停止，不會再耗電。<br>要完全關掉，請從手機的多工畫面把夜梟往上滑掉。</p>
+      <button type="button" class="closed-reopen">重新開啟</button>
     </div>
   </div>
 
@@ -165,7 +180,7 @@
         <div class="set-row spot-row-prev" hidden><span>上一次<small class="spot-sum-prev"></small></span><span class="set-btns"><button type="button" class="set-btn spot-open" data-which="prev">回到這裡</button><button type="button" class="set-btn spot-swap">換回這筆</button></span></div>
         <div class="set-row"><span>模擬導引<small>從台中中央公園走回林酒店，自己跑一遍（約 1 分鐘），看箭頭怎麼指</small></span><button type="button" class="set-btn spot-sim">模擬導引</button></div>
       </div>
-      <p class="set-note">按「記住這裡」（行車畫面的圖釘按鈕、開始畫面或這裡）就記下目前位置：停車處、飯店、登山口都可以。每次按都會蓋掉目前這筆，被蓋掉的留在「上一次」，按錯可以換回來。「回到這裡」會先用大字顯示目的地（有取名字就顯示名字，沒有就顯示記住的時間），按「確認」後畫面分成兩半：一半是測速，一半是導引線，從「目前位置」連到目的地，跟著你的方向轉，線朝正上方就是直走。</p>
+      <p class="set-note">按「記住這裡」（行車畫面的圖釘按鈕、開始畫面或這裡）就記下目前位置：停車處、飯店、登山口都可以。每次按都會蓋掉目前這筆，被蓋掉的留在「上一次」，按錯可以換回來。「回到這裡」會先用大字顯示目的地（有取名字就顯示名字，沒有就顯示記住的時間），按「確認」後開始導引：一條線從藍點（你）連到目的地的圖釘，跟著你的方向轉，線朝正上方就是直走；一開始線撐滿畫面，越走越近線越短。走路時導引是全螢幕（角落有小車速，接近測速點上方會跳警示），開車時畫面分成測速＋導引兩半；右上的按鈕可以自己切換。</p>
       <p class="set-note">導引畫的是<b>直線方向</b>，不是沿著馬路或步道的路線。登山時請循原來的步道走，不要照直線穿越。開車時用 GPS 的行進方向（車上的指南針會被干擾），走路時用手機指南針。GPS 不需要網路，沒有訊號也能定位。夜梟要開在前景才拿得到位置。</p>
 
       <h3>測速資料</h3>
@@ -182,6 +197,7 @@
         <div class="cov-row cov-head"><span>縣市</span><span>測速</span><span>科技</span><span>區間</span></div>
         <div class="cov-list"></div>
       </div>
+      <p class="set-note cov-diff-note"></p>
       <p class="set-warn cov-stale" hidden></p>
       <p class="set-note">「科技」是路口闖紅燈、不停讓行人、違規轉彎等照相；「區間」是區間測速的起點。和警政署測速點重疊的已合併。</p>
       <p class="set-warn">嘉義市、宜蘭縣、花蓮縣、連江縣的科技執法，以及桃園、屏東、花蓮、臺東、雲林的區間測速，官方沒有可用的座標資料，這些地方的提醒不完整。臺南市科技執法只有路口名稱，座標是用地圖換算的，不在路口的地點（例：高鐵站、公車站周邊）沒有收錄。部分測速點的方向寫成「往大溪方向」這類地名，看不出方位，會兩個方向都提醒。</p>
@@ -252,6 +268,7 @@
         <span class="spot-far"></span>
       </div>
       <button type="button" class="spot-go">確認，開始導引</button>
+      <p class="spot-line-note">導引是一條直線方向，不是沿著馬路的路線。登山請循原步道走。</p>
       <button type="button" class="set-btn spot-make-cur" hidden>設為目前位置</button>
       <p class="set-warn spot-warn" hidden></p>
       <details class="spot-more">
@@ -270,27 +287,29 @@
   </div>
 
   <!-- 回到記住的位置：導引 -->
-  <!-- 和行車畫面各佔一半（直放：下半；橫放：右半） -->
+  <!-- 分半：和行車畫面各佔一半（直放：下半；橫放：右半）；全螢幕：蓋住行車畫面，角落留小車速 -->
   <div id="park" hidden>
+    <div class="park-cam" hidden></div>
     <div class="park-head">
       <div class="park-info">
         <b class="park-dist">--</b>
         <span class="park-turn">等待 GPS 定位…</span>
       </div>
+      <span class="park-speed" aria-label="目前車速"><b>--</b><small>km/h</small></span>
       <img class="park-photo" alt="這個位置的照片" hidden>
-      <button type="button" class="park-close">結束導引</button>
+      <button type="button" class="park-view" aria-label="切換全螢幕"></button>
+      <button type="button" class="park-close">結束</button>
     </div>
     <div class="park-stage">
-      <span class="park-ray" aria-hidden="true"><i></i></span>
-      <span class="park-dest"><b class="park-dest-name"></b><i class="park-dest-ico"></i></span>
-      <span class="park-me"><i></i><b>目前位置</b></span>
+      <span class="park-ray" aria-hidden="true"></span>
+      <span class="park-me" aria-hidden="true"><i class="park-cone"></i><i class="park-dot"></i></span>
+      <span class="park-pin" aria-hidden="true"></span>
+      <b class="park-dest-name"></b>
     </div>
     <div class="park-foot">
       <small class="park-hint"></small>
-      <small class="park-alt"></small>
       <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
       <p class="park-status"></p>
-      <small class="park-warn">線是直線方向，不是路線。登山請循原步道走。</small>
     </div>
   </div>
 

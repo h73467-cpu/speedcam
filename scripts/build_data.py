@@ -203,7 +203,11 @@ def main() -> int:
         cams = sorted(groups.get(slug, []), key=lambda c: (c[0], c[1], c[4]))
         section = sum(1 for c in cams if c[4] & county.F_SECTION)
         tech = sum(1 for c in cams if c[4] & county.F_TECH)
-        coverage.append({"name": name, "slug": slug, "fixed": len(cams) - section - tech, "section": section, "tech": tech})
+        old_path = OUT / f"{slug}.json"
+        old_cams = json.loads(old_path.read_text(encoding="utf-8")) if old_path.exists() else []
+        added, removed = diff_counts(old_cams, cams)
+        coverage.append({"name": name, "slug": slug, "fixed": len(cams) - section - tech, "section": section, "tech": tech,
+                         "added": added, "removed": removed})
         if not cams:
             continue
         body = json.dumps(cams, ensure_ascii=False, separators=(",", ":"))
@@ -225,9 +229,21 @@ def main() -> int:
         print("資料沒有變動")
         return 0
 
+    # 這次更新各縣市新增／移除幾筆；這次數量都沒變（只是內容或來源狀態改了）就沿用上一次的，App 顯示「最近一次變動」
+    built = datetime.now(TW).strftime("%Y-%m-%d %H:%M")
+    diff_at = built
+    if not any(c["added"] or c["removed"] for c in coverage):
+        prev = json.loads((OUT / "index.json").read_text(encoding="utf-8")) if (OUT / "index.json").exists() else {}
+        prev_cov = {c["slug"]: c for c in prev.get("coverage", [])}
+        for c in coverage:
+            p = prev_cov.get(c["slug"], {})
+            c["added"], c["removed"] = p.get("added", 0), p.get("removed", 0)
+        diff_at = prev.get("diffAt")
+
     index = {
         "version": hashlib.sha1("".join(f"{k}{v['hash']}" for k, v in sorted(files.items())).encode()).hexdigest()[:12],
-        "built": datetime.now(TW).strftime("%Y-%m-%d %H:%M"),
+        "built": built,
+        "diffAt": diff_at,
         "source": {"name": "警政署 測速執法設置點", "url": f"https://data.gov.tw/dataset/{DATASET_ID}", "modified": modified},
         "files": files,
         "coverage": coverage,
@@ -238,6 +254,14 @@ def main() -> int:
     total = sum(f["count"] for f in files.values())
     print(f"共 {total} 筆，{len(files)} 個分檔，略過 {skipped} 筆；變動：{', '.join(sorted(changed))}")
     return 0
+
+
+def diff_counts(old_cams: list, new_cams: list) -> tuple[int, int]:
+    """新增、移除幾筆：用 緯度、經度、方向、種類 當作同一個點（地址、速限改了不算）"""
+    key = lambda c: (c[0], c[1], c[3], c[4])
+    before = {key(c) for c in old_cams}
+    after = {key(c) for c in new_cams}
+    return len(after - before), len(before - after)
 
 
 if __name__ == "__main__":
