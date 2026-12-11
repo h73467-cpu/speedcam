@@ -269,7 +269,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 }
 
 /* ================= 開始畫面／暫停 ================= */
-#start, #paused, #closed {
+#start, #paused, #closed, #news {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -280,6 +280,11 @@ body.mark-two .mark-btn--mobile { display: block; }
   background: #000;
 }
 #closed { z-index: 90; }
+#news { z-index: 85; }
+#news .news-ver { margin-bottom: 14px; }
+.news-list { margin: 0 0 12px; padding-left: 1.2em; text-align: left; color: var(--text); font-size: calc(17px * var(--s)); line-height: 1.55; }
+.news-list li + li { margin-top: 10px; }
+.set-version { margin-right: 8px; }
 .start-corner {
   position: absolute; top: calc(var(--safe-t) + 10px); right: calc(var(--safe-r) + 12px);
   display: flex; gap: 6px; z-index: 1;

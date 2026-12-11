@@ -947,18 +947,24 @@
       bar.hidden = false;
       bar.querySelector("button").onclick = () => worker.postMessage({ type: "skip-waiting" });
     };
+    // 新版下載完（installed）就跳「有新版本」
+    const watch = (w) => {
+      if (!w) return;
+      if (w.state === "installed" && navigator.serviceWorker.controller) return showUpdate(w);
+      w.addEventListener("statechange", () => {
+        if (w.state === "installed" && navigator.serviceWorker.controller) showUpdate(w);
+      });
+    };
     navigator.serviceWorker.register("sw.js").then((reg) => {
       if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
-      reg.addEventListener("updatefound", () => {
-        const w = reg.installing;
-        w?.addEventListener("statechange", () => {
-          if (w.state === "installed" && navigator.serviceWorker.controller) showUpdate(w);
-        });
-      });
-      // 回到 App 時檢查有沒有新版
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") reg.update().catch(() => {});
-      });
+      // 打開 App 時瀏覽器可能已經先開始下載新版（updatefound 在這之前就發生過了），要接著盯住它，不然這次不會跳提示
+      watch(reg.installing);
+      reg.addEventListener("updatefound", () => watch(reg.installing));
+      const check = () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); };
+      check();
+      // 回到 App 時、開著的時候每 30 分鐘檢查一次
+      document.addEventListener("visibilitychange", check);
+      setInterval(check, 30 * 60 * 1000);
     }).catch((e) => console.warn("Service Worker 註冊失敗", e));
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (reloading) return;
@@ -966,6 +972,32 @@
       location.reload();
     });
   }
+
+  // ---------------- 更新內容 ----------------
+  // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
+  const APP_VERSION = "2026-12-11.3";
+  const WHATS_NEW = [
+    "開始畫面：「設定」移到右上角齒輪，旁邊多了「關閉夜梟」；拿掉「模擬行車」",
+    "回到記住的位置：導引線一開始撐滿畫面，越走越近線越短；畫面只留藍點（你）和目的地圖釘",
+    "導引可切換「分半（測速＋導引）」或「全螢幕」，走路時自動全螢幕、開車時自動分半",
+    "設定 → 資料涵蓋範圍：各縣市旁顯示每天更新新增（+）、移除（−）幾筆",
+    "修正：有新版本時有時候不會跳出「立即更新」",
+  ];
+  const SEEN_KEY = "nightowl.seenVersion";
+  function showNews() {
+    $(".news-ver").textContent = `版本 ${APP_VERSION}`;
+    $(".news-list").innerHTML = WHATS_NEW.map((t) => `<li>${t}</li>`).join("");
+    $("#news").hidden = false;
+  }
+  $(".news-ok").addEventListener("click", () => ($("#news").hidden = true));
+  $(".set-news").addEventListener("click", showNews);
+  setText($(".set-version"), `夜梟 NightOwl・版本 ${APP_VERSION}`);
+  (window.nightOwlSplashDone || Promise.resolve()).then(() => {
+    let seen = null;
+    try { seen = localStorage.getItem(SEEN_KEY); localStorage.setItem(SEEN_KEY, APP_VERSION); } catch { /* 無痕模式 */ }
+    // 第一次安裝不跳（沒有「更新」可言）；之前用過、版本不同才跳
+    if (seen !== APP_VERSION && (seen || localStorage.getItem(SETTINGS_KEY))) showNews();
+  });
 
   // ---------------- 給標記／地圖頁用的介面 ----------------
   window.NightOwl = {
