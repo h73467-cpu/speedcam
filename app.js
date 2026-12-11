@@ -388,7 +388,6 @@
     state.speed = 40;
     newSimCamera();
     setGps("ok");
-    $(".hud-end").hidden = false;
     let last = performance.now();
     clearInterval(demoTimer);
     demoTimer = setInterval(() => {
@@ -406,21 +405,27 @@
       render();
     }, 250);
   }
-  // 結束模擬：回到開始畫面
-  function stopDemo() {
+  // 結束行車（GPS、模擬都一樣）：停掉定位、語音、螢幕常亮、導引，回到開始畫面；開始畫面右上可以再關閉夜梟
+  function stopDrive() {
     clearInterval(demoTimer);
     demoTimer = null;
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
     if ("speechSynthesis" in window) speechSynthesis.cancel();
-    Object.assign(state, { mode: null, speed: null, distance: null, limit: null, kind: "camera", road: null });
+    window.NightOwlPark?.close();
+    Object.assign(state, { mode: null, paused: false, speed: null, distance: null, limit: null, kind: "camera", road: null });
     state.alerted.clear();
-    $(".hud-end").hidden = true;
+    stillSince = null;
+    lastFix = null;
+    motion.anchor = null;
     setText(el.mode, "");
     setGps("idle");
     syncWakeLock();
     render();
+    el.paused.hidden = true;
     el.start.hidden = false;
   }
-  $(".hud-end").addEventListener("click", stopDemo);
+  $(".hud-stop").addEventListener("click", stopDrive);
 
   // ---------------- 幾何 ----------------
   const rad = (x) => (x * Math.PI) / 180;
@@ -813,14 +818,23 @@
     return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  // 最近一次有變動的更新：「12/09 更新，新增 3、移除 6、修改 1 筆」
+  function diffSummary(meta) {
+    if (!meta || !meta.diffAt || !meta.coverage) return "";
+    const sum = (k) => meta.coverage.reduce((n, c) => n + (c[k] || 0), 0);
+    const parts = [["新增", sum("added")], ["移除", sum("removed")], ["修改", sum("modified")]].filter(([, n]) => n).map(([t, n]) => `${t} ${n}`);
+    return parts.length ? `${fmtDate(meta.diffAt.slice(0, 10))} 更新，${parts.join("、")} 筆` : "";
+  }
+
   function refreshDataInfo() {
     const meta = Data.meta();
+    const d = diffSummary(meta);
     const info = meta
-      ? `全國 ${Data.count()} 處・資料日期 ${fmtDate(meta.source.modified)}・最後檢查 ${fmtTime(meta.checked)}`
+      ? `全國 ${Data.count()} 處・資料日期 ${fmtDate(meta.source.modified)}・最後檢查 ${fmtTime(meta.checked)}${d ? `・最近變動：${d}` : ""}`
       : "還沒有下載測速資料";
     setText($(".data-info"), info);
     setText($(".start-data"), meta
-      ? `已載入全國 ${Data.count()} 處測速點（資料日期 ${fmtDate(meta.source.modified)}）`
+      ? `已載入全國 ${Data.count()} 處測速點（資料日期 ${fmtDate(meta.source.modified)}）${d ? `\n最近變動：${d}` : ""}`
       : "正在下載測速資料…");
     buildCoverage(meta);
   }
@@ -845,17 +859,14 @@
       const out = [];
       if (c.added) out.push(`<b class="is-add">+${c.added}</b>`);
       if (c.removed) out.push(`<b class="is-del">−${c.removed}</b>`);
+      if (c.modified) out.push(`<b class="is-mod">改${c.modified}</b>`);
       return out.length ? `<small class="cov-diff">${out.join(" ")}</small>` : "";
     };
     $(".cov-list").innerHTML = meta.coverage.map((c) =>
       `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}${diff(c)}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.tech)}${cell(c.section)}</div>`
     ).join("");
-    const hasDiff = meta.coverage.some((c) => c.added || c.removed);
-    const add = meta.coverage.reduce((n, c) => n + (c.added || 0), 0);
-    const del = meta.coverage.reduce((n, c) => n + (c.removed || 0), 0);
-    const when = meta.diffAt ? fmtDate(meta.diffAt.slice(0, 10)) : "";
-    setText($(".cov-diff-note"), !meta.diffAt ? "每天自動更新後，縣市名旁會顯示這次新增（+）、移除（−）幾筆。"
-      : hasDiff ? `最近一次有變動：${when} 更新，全國新增 ${add} 筆、移除 ${del} 筆（縣市名旁的 +／−）。` : `${when} 更新，各縣市筆數沒有變動。`);
+    const d = diffSummary(meta);
+    setText($(".cov-diff-note"), d ? `最近一次有變動：${d}。縣市名旁：+ 新增、− 移除、改 = 同一個點的速限或地址改了。` : "每天自動更新後，縣市名旁會顯示新增（+）、移除（−）、修改（改）幾筆。");
   }
 
   async function syncData({ silent = false } = {}) {
@@ -865,8 +876,11 @@
     try {
       const r = await Data.sync();
       if (r.updated) {
-        const diff = r.added || r.removed ? `：新增 ${r.added} 處、移除 ${r.removed} 處` : "";
-        toast(Data.meta() && (r.added || r.removed) ? `測速資料已更新${diff}` : `測速資料已更新（${Data.count()} 處）`);
+        // 這支手機這次下載到的變動，逐縣市列出
+        const one = (c) => [c.added && `新增 ${c.added}`, c.removed && `移除 ${c.removed}`, c.modified && `修改 ${c.modified}`].filter(Boolean).join("、");
+        toast(r.counties.length
+          ? `測速資料已更新：${r.counties.map((c) => `${c.name} ${one(c)}`).join("；")}`
+          : `測速資料已更新（${Data.count()} 處）`, 6000);
       } else if (!silent) {
         toast("測速資料已是最新");
       }
@@ -899,15 +913,7 @@
   // 關閉夜梟：先停掉定位、語音、螢幕常亮、導引，再試著關掉視窗
   // 大部分手機瀏覽器（含加到主畫面的 App）不讓網頁自己關掉，關不掉就顯示「已關閉」畫面，請使用者從多工畫面滑掉
   function quitApp() {
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
-    if (watchId != null) navigator.geolocation.clearWatch(watchId);
-    watchId = null;
-    clearInterval(demoTimer);
-    demoTimer = null;
-    window.NightOwlPark?.close();
-    Object.assign(state, { mode: null, paused: false, speed: null, distance: null, limit: null, road: null });
-    setGps("idle");
-    syncWakeLock();
+    stopDrive();
     window.close();
     setTimeout(() => {
       document.querySelectorAll(".sheet:not([hidden])").forEach((n) => (n.hidden = true));
@@ -975,14 +981,14 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-11.3";
+  const APP_VERSION = "2026-12-11.4";
   const WHATS_NEW = [
-    "開始畫面：「設定」移到右上角齒輪，旁邊多了「關閉夜梟」；拿掉「模擬行車」",
-    "回到記住的位置：導引線一開始撐滿畫面，越走越近線越短；畫面只留藍點（你）和目的地圖釘",
-    "導引可切換「分半（測速＋導引）」或「全螢幕」，走路時自動全螢幕、開車時自動分半",
-    "設定 → 資料涵蓋範圍：各縣市旁顯示每天更新新增（+）、移除（−）幾筆",
-    "修正：有新版本時有時候不會跳出「立即更新」",
+    "測速畫面右上角加「結束」（電源圖示）：停止定位、語音，回到開始畫面；開始畫面右上角可以再「關閉夜梟」",
+    "測速資料顯示更新了幾筆：開始畫面、設定頁「測速資料」寫出最近一次新增、移除、修改幾筆",
+    "設定 → 資料涵蓋範圍：各縣市名旁顯示該縣市的 +新增、−移除、改（速限或地址改了）",
+    "手機下載到新資料時，提示會逐縣市列出更新了幾筆",
   ];
+
   const SEEN_KEY = "nightowl.seenVersion";
   function showNews() {
     $(".news-ver").textContent = `版本 ${APP_VERSION}`;

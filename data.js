@@ -101,7 +101,7 @@ window.NightOwlData = (() => {
   const ready = loadLocal();
 
   let syncing = null;
-  // 回傳 { updated, added, removed, changed: [縣市名] }；沒網路時丟出錯誤
+  // 回傳 { updated, added, removed, modified, changed: [縣市名], counties: [{ name, added, removed, modified }] }；沒網路時丟出錯誤
   function sync() {
     if (!syncing) syncing = doSync().finally(() => (syncing = null));
     return syncing;
@@ -112,7 +112,9 @@ window.NightOwlData = (() => {
     if (!res.ok) throw new Error("index " + res.status);
     const next = await res.json();
     const old = meta ? meta.files : {};
-    const result = { updated: false, added: 0, removed: 0, changed: [] };
+    const result = { updated: false, added: 0, removed: 0, modified: 0, changed: [], counties: [] };
+    // 同一個點：緯度、經度、方向、種類相同；速限、地址改了算「修改」（和 build_data.py 一樣）
+    const keyOf = (r) => `${r[0]},${r[1]},${r[3]},${r[4]}`;
 
     const files = {};
     for (const [slug, f] of Object.entries(next.files)) {
@@ -121,11 +123,20 @@ window.NightOwlData = (() => {
         const r = await fetch(`data/${slug}.json?v=${f.hash}`);
         if (!r.ok) throw new Error(slug + " " + r.status);
         rows = await r.json();
-        const before = new Set(cams.filter((c) => c.slug === slug).map((c) => c.id));
-        const after = new Set(rows.map(([lat, lng, , dir]) => `${slug}:${lat},${lng}:${dir}`));
         if (meta) {
-          result.added += [...after].filter((x) => !before.has(x)).length;
-          result.removed += [...before].filter((x) => !after.has(x)).length;
+          const oldRows = (await get("file:" + slug)) || [];
+          const before = new Map(oldRows.map((r) => [keyOf(r), JSON.stringify(r)]));
+          const after = new Map(rows.map((r) => [keyOf(r), JSON.stringify(r)]));
+          let added = 0, removed = 0, modified = 0;
+          for (const [k, v] of after) {
+            if (!before.has(k)) added++;
+            else if (before.get(k) !== v) modified++;
+          }
+          for (const k of before.keys()) if (!after.has(k)) removed++;
+          result.added += added;
+          result.removed += removed;
+          result.modified += modified;
+          if (added || removed || modified) result.counties.push({ name: f.name, added, removed, modified });
         }
         await set("file:" + slug, rows);
         result.changed.push(f.name);

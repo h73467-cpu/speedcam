@@ -84,12 +84,7 @@ body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
 .hud-gps b { font-weight: 500; }
 .hud-clock { font-variant-numeric: tabular-nums; }
 .hud-mode { margin-right: auto; }
-.hud-mode:has(+ .hud-end:not([hidden])) { display: none; } /* 按鈕已經寫了「模擬」 */
-.hud-end {
-  margin-right: auto; padding: 6px 12px; white-space: nowrap; border: 1px solid var(--amber-dim); border-radius: 10px;
-  background: #0b0906; color: var(--amber); font: inherit; font-size: calc(15px * var(--s)); cursor: pointer;
-}
-.hud-map { margin-right: 0 !important; }
+.hud-map, .hud-set { margin-right: 0 !important; }
 .hud-gear {
   width: 52px; height: 52px;
   display: grid; place-items: center;
@@ -453,6 +448,8 @@ body.mark-two .mark-btn--mobile { display: block; }
 .cov-diff b { font-weight: 600; }
 .cov-diff .is-add { color: #6fcf7f; }
 .cov-diff .is-del { color: #e07a6a; }
+.cov-diff .is-mod { color: #e0b860; }
+.start-data { white-space: pre-line; }
 
 /* ================= 提示 ================= */
 #toast {

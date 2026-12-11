@@ -205,9 +205,9 @@ def main() -> int:
         tech = sum(1 for c in cams if c[4] & county.F_TECH)
         old_path = OUT / f"{slug}.json"
         old_cams = json.loads(old_path.read_text(encoding="utf-8")) if old_path.exists() else []
-        added, removed = diff_counts(old_cams, cams)
+        added, removed, modified = diff_counts(old_cams, cams)
         coverage.append({"name": name, "slug": slug, "fixed": len(cams) - section - tech, "section": section, "tech": tech,
-                         "added": added, "removed": removed})
+                         "added": added, "removed": removed, "modified": modified})
         if not cams:
             continue
         body = json.dumps(cams, ensure_ascii=False, separators=(",", ":"))
@@ -232,12 +232,12 @@ def main() -> int:
     # 這次更新各縣市新增／移除幾筆；這次數量都沒變（只是內容或來源狀態改了）就沿用上一次的，App 顯示「最近一次變動」
     built = datetime.now(TW).strftime("%Y-%m-%d %H:%M")
     diff_at = built
-    if not any(c["added"] or c["removed"] for c in coverage):
+    if not any(c["added"] or c["removed"] or c["modified"] for c in coverage):
         prev = json.loads((OUT / "index.json").read_text(encoding="utf-8")) if (OUT / "index.json").exists() else {}
         prev_cov = {c["slug"]: c for c in prev.get("coverage", [])}
         for c in coverage:
             p = prev_cov.get(c["slug"], {})
-            c["added"], c["removed"] = p.get("added", 0), p.get("removed", 0)
+            c["added"], c["removed"], c["modified"] = p.get("added", 0), p.get("removed", 0), p.get("modified", 0)
         diff_at = prev.get("diffAt")
 
     index = {
@@ -256,12 +256,13 @@ def main() -> int:
     return 0
 
 
-def diff_counts(old_cams: list, new_cams: list) -> tuple[int, int]:
-    """新增、移除幾筆：用 緯度、經度、方向、種類 當作同一個點（地址、速限改了不算）"""
+def diff_counts(old_cams: list, new_cams: list) -> tuple[int, int, int]:
+    """新增、移除、修改幾筆：緯度、經度、方向、種類相同算同一個點；同一個點的速限、地址、說明改了算「修改」"""
     key = lambda c: (c[0], c[1], c[3], c[4])
-    before = {key(c) for c in old_cams}
-    after = {key(c) for c in new_cams}
-    return len(after - before), len(before - after)
+    before = {key(c): c for c in old_cams}
+    after = {key(c): c for c in new_cams}
+    modified = sum(1 for k in before.keys() & after.keys() if before[k] != after[k])
+    return len(after.keys() - before.keys()), len(before.keys() - after.keys()), modified
 
 
 if __name__ == "__main__":

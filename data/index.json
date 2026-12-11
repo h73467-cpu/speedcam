@@ -1,6 +1,7 @@
 {
  "version": "fd8ac3cdfa26",
  "built": "2026-12-10 17:03",
+ "diffAt": "2026-12-09 13:04",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
@@ -124,161 +125,230 @@
    "slug": "freeway",
    "fixed": 169,
    "section": 0,
-   "tech": 9
+   "tech": 9,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "基隆市",
    "slug": "keelung",
    "fixed": 79,
    "section": 3,
-   "tech": 37
+   "tech": 37,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "臺北市",
    "slug": "taipei",
    "fixed": 97,
    "section": 2,
-   "tech": 75
+   "tech": 75,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "新北市",
    "slug": "newtaipei",
    "fixed": 169,
    "section": 25,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "桃園市",
    "slug": "taoyuan",
    "fixed": 188,
    "section": 3,
-   "tech": 76
+   "tech": 76,
+   "added": 1,
+   "removed": 4,
+   "modified": 1
   },
   {
    "name": "新竹市",
    "slug": "hsinchu-city",
    "fixed": 74,
    "section": 0,
-   "tech": 27
+   "tech": 27,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "新竹縣",
    "slug": "hsinchu",
    "fixed": 60,
    "section": 3,
-   "tech": 18
+   "tech": 18,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "苗栗縣",
    "slug": "miaoli",
    "fixed": 65,
    "section": 10,
-   "tech": 13
+   "tech": 13,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "臺中市",
    "slug": "taichung",
    "fixed": 190,
    "section": 3,
-   "tech": 69
+   "tech": 69,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "彰化縣",
    "slug": "changhua",
    "fixed": 94,
    "section": 1,
-   "tech": 9
+   "tech": 9,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "南投縣",
    "slug": "nantou",
    "fixed": 28,
    "section": 1,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "雲林縣",
    "slug": "yunlin",
    "fixed": 99,
    "section": 0,
-   "tech": 5
+   "tech": 5,
+   "added": 2,
+   "removed": 2,
+   "modified": 0
   },
   {
    "name": "嘉義市",
    "slug": "chiayi-city",
    "fixed": 13,
    "section": 0,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "嘉義縣",
    "slug": "chiayi",
    "fixed": 26,
    "section": 0,
-   "tech": 1
+   "tech": 1,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "臺南市",
    "slug": "tainan",
    "fixed": 138,
    "section": 1,
-   "tech": 61
+   "tech": 61,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "高雄市",
    "slug": "kaohsiung",
    "fixed": 125,
    "section": 6,
-   "tech": 198
+   "tech": 198,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "屏東縣",
    "slug": "pingtung",
    "fixed": 93,
    "section": 3,
-   "tech": 9
+   "tech": 9,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "宜蘭縣",
    "slug": "yilan",
    "fixed": 72,
    "section": 4,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "花蓮縣",
    "slug": "hualien",
    "fixed": 33,
    "section": 4,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "臺東縣",
    "slug": "taitung",
    "fixed": 15,
    "section": 2,
-   "tech": 19
+   "tech": 19,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "澎湖縣",
    "slug": "penghu",
    "fixed": 36,
    "section": 0,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "金門縣",
    "slug": "kinmen",
    "fixed": 35,
    "section": 2,
-   "tech": 5
+   "tech": 5,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   },
   {
    "name": "連江縣",
    "slug": "lienchiang",
    "fixed": 0,
    "section": 0,
-   "tech": 0
+   "tech": 0,
+   "added": 0,
+   "removed": 0,
+   "modified": 0
   }
  ],
  "sources": [
