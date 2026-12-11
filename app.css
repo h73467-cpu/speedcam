@@ -331,7 +331,7 @@ body.mark-two .mark-btn--mobile { display: block; }
 .set-head h2 { flex: 1; text-align: center; }
 .set-head h2:first-child { text-align: left; }
 .set-close--plain { background: none !important; color: var(--muted) !important; }
-.set-btns { display: inline-flex; gap: 8px; flex: 0 0 auto; }
+.set-btns { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 auto; margin-left: auto; }
 .set-btn:disabled { opacity: 0.5; }
 .set-close {
   padding: 10px 20px;
@@ -365,7 +365,9 @@ body.mark-two .mark-btn--mobile { display: block; }
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
   font-size: calc(18px * var(--s));
+  flex-wrap: wrap; /* 按鈕放不下時整排換到下一行，不要把左邊的字擠成一字一行 */
 }
+.set-row > span:first-child { flex: 1 1 8em; min-width: min(8em, 100%); overflow-wrap: anywhere; }
 .set-row small { display: block; margin-top: 4px; font-size: calc(14px * var(--s)); line-height: 1.4; color: var(--muted); }
 .set-row.is-sub { padding-left: 18px; }
 .set-row.is-disabled { opacity: 0.35; pointer-events: none; }
