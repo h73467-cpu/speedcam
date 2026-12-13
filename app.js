@@ -374,7 +374,9 @@
   //   （原本是直線比例，最後不夠急，通過時像突然斷掉；2026-12-13 使用者意見）
   // 倒數到 30 公尺內才通過 → 補一聲由高到低的「嘟—嘟」收尾，再接「已通過」語音；中途離開、按結束不播
   // 和 100 公尺的語音同時開始，不等語音講完（時速 100 時 100 公尺只有 3.6 秒，等語音講完就過了）；通過（距離 < 0 或目標消失）就停
-  // GPS 約 1 秒才更新一次距離，中間用車速推算，嘟聲才會平順地變快
+  // GPS 約 1 秒才更新一次距離，中間用車速推算，嘟聲才會平順地變快；最多只推 2 秒，GPS 太久沒回報就不再往前推
+  // 停下來（倒數中停紅燈）：車速 < 5 km/h 暫停嘟聲、畫面照常，起步後從當下的距離接著嘟
+  //   iPhone 停住時 GPS 常常不再回報，車速會卡在最後一筆：超過 5 秒沒有新定位也當作停住
   let cdTimer = 0, cdLastD = null;
   function countdownOn() {
     const d = state.distance;
@@ -395,7 +397,13 @@
       cdLastD = null;
       return;
     }
-    const moved = ((state.speed || 0) / 3.6) * Math.max(0, Date.now() - state.distAt) / 1000;
+    const now = Date.now();
+    const stale = state.mode === "gps" && (!lastFix || now - lastFix.timestamp > 5000);
+    if (stale || (state.speed != null && state.speed < 5)) {
+      cdTimer = setTimeout(cdLoop, 500); // 停著：不嘟，每 0.5 秒看一次起步了沒
+      return;
+    }
+    const moved = ((state.speed || 0) / 3.6) * Math.min(2000, Math.max(0, now - state.distAt)) / 1000;
     const d = Math.max(0, state.distance - moved);
     cdLastD = d;
     const k = Math.min(1, d / 100);
@@ -1107,8 +1115,9 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.7";
+  const APP_VERSION = "2026-12-13.8";
   const WHATS_NEW = [
+    "倒數中停紅燈（車速低於 5 km/h）嘟聲先暫停，起步後接著嘟；修正 GPS 不回報時嘟聲變成連續急嘟",
     "倒數嘟聲最後更急（越近越快、音調越高），通過時補一聲「嘟——嘟」收尾，不會像突然斷掉",
     "倒數提示聲改成較低、較長的「嘟」（原本聽起來像「的、的」）",
     "導引畫面也加羅盤：刻度盤跟著車頭方向轉（上方＝車頭），琥珀色指針永遠指著目的地，下面寫車頭方位和度數",
