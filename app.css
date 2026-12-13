@@ -718,7 +718,8 @@ body.nav-full .park-speed { display: flex; }
 /* 導引的羅盤：放在下方說明文字左邊，不放在導引區裡（才不會擋到斜的箭頭） */
 .park-foot-row { display: flex; align-items: center; gap: 12px; }
 .park-cmp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.park-cmp-dial { width: calc(52px * var(--s)); height: auto; overflow: visible; }
+.park-cmp-dial { width: calc(60px * var(--s)); height: auto; overflow: visible; }
+.park-cmp-dial .cmp-needle { fill: var(--amber); } /* 指針＝目的地（和圖釘同色），和測速畫面的綠色車頭指針區分 */
 .park-cmp-label { font-size: calc(13px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .park-hint { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
 .park-hint:empty { display: none; }

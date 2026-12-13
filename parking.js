@@ -496,11 +496,13 @@ ${fmtLL(p)}`)}`;
     return null;
   }
 
-  // 羅盤：指針朝你面向的方向（和箭頭用同一個方向來源），刻度盤跟著轉；不知道方向時北方朝上
+  // 羅盤（和測速畫面不同）：刻度盤跟著車頭／面向的方向轉（上方＝車頭），指針永遠指著目的地
+  // 方向來源和箭頭一樣；不知道方向時刻度盤北方朝上，指針指目的地的方位
   const guideCompass = App.makeCompass($(".park-cmp-dial"));
-  function drawCompass() {
+  function drawCompass(spot) {
     const f = facingNow();
-    guideCompass.turn(f ? f.deg : null);
+    const b = me ? bearing(me, spot) : null;
+    guideCompass.turn(f ? f.deg : null, b);
     setText($(".park-cmp-label"), f ? App.headingText(f.deg) : "北方朝上");
   }
 
@@ -508,7 +510,7 @@ ${fmtLL(p)}`)}`;
     if (guide.hidden) return;
     const spot = sim ? sim.spot : get(target);
     if (!spot) return;
-    drawCompass();
+    drawCompass(spot);
     setText($(".park-dest-name"), destName(spot));
     if (!me) {
       setText($(".park-dist"), "--");

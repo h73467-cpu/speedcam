@@ -168,28 +168,35 @@
 
   // 羅盤（測速畫面、導引共用）：指針固定朝上＝前方，刻度盤跟著轉（朝東時「北」在左邊）
   // 刻度盤慢慢轉過去、走最短的路，不會從 359° 繞一圈到 0°；方位字只移動位置、不跟著轉，永遠是正的
-  // turn(null)：不知道方向 → 刻度盤轉回北方朝上、不畫指針
+  // turn(null)：不知道方向 → 刻度盤轉回北方朝上
+  // 導引用的羅盤另外傳指針方向：turn(車頭方位, 目的地方位) → 指針轉到目的地（相對於畫面上方＝車頭）
+  //   沒傳指針方向（測速畫面）：指針固定朝上；不知道方向又沒有目的地時不畫指針
   function makeCompass(svg) {
     const rose = svg.querySelector(".cmp-rose");
+    const needle = svg.querySelector(".cmp-needle");
     const letters = [...svg.querySelectorAll("text")];
-    let want = 0, shown = 0, raf = 0;
+    let want = 0, shown = 0, nWant = 0, nShown = 0, raf = 0;
+    const ease = (w, s) => (Math.abs(w - s) < 0.3 ? w : s + (w - s) * 0.15);
+    const nearest = (cur, deg) => cur + ((((deg - cur) % 360) + 540) % 360 - 180);
     function place() {
       raf = 0;
-      const diff = want - shown;
-      shown = Math.abs(diff) < 0.3 ? want : shown + diff * 0.15;
+      shown = ease(want, shown);
+      nShown = ease(nWant, nShown);
       rose.setAttribute("transform", `rotate(${(-shown).toFixed(1)})`);
+      needle.setAttribute("transform", `rotate(${nShown.toFixed(1)})`);
       for (const t of letters) {
         const a = rad(Number(t.dataset.deg) - shown);
         t.setAttribute("x", (31 * Math.sin(a)).toFixed(1));
         t.setAttribute("y", (-31 * Math.cos(a)).toFixed(1));
       }
-      if (shown !== want) raf = requestAnimationFrame(place);
+      if (shown !== want || nShown !== nWant) raf = requestAnimationFrame(place);
     }
     return {
-      turn(deg) {
-        svg.classList.toggle("is-none", deg == null);
-        want += ((((deg ?? 0) - want) % 360) + 540) % 360 - 180;
-        if (!raf && shown !== want) raf = requestAnimationFrame(place);
+      turn(deg, target) {
+        svg.classList.toggle("is-none", deg == null && target == null);
+        want = nearest(want, deg ?? 0);
+        nWant = nearest(nWant, target == null ? 0 : target - (deg ?? 0));
+        if (!raf && (shown !== want || nShown !== nWant)) raf = requestAnimationFrame(place);
       },
     };
   }
@@ -1077,9 +1084,9 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.4";
+  const APP_VERSION = "2026-12-13.5";
   const WHATS_NEW = [
-    "導引畫面也加羅盤：指針朝你面向的方向，刻度盤跟著轉，旁邊寫方位和度數",
+    "導引畫面也加羅盤：刻度盤跟著車頭方向轉（上方＝車頭），琥珀色指針永遠指著目的地，下面寫車頭方位和度數",
     "車速改成綠色大字，超速變紅色；畫面上的字都改成清楚的顏色，「平時變暗」只調暗貓頭鷹眼睛",
     "測速畫面加羅盤：指針固定朝前（車頭），刻度盤跟著方向轉，下面寫方位和度數（例：東北 45°）；設定 → 畫面顯示可關",
     "最後 100 公尺倒數嘟聲：從 100 公尺開始「嘟、嘟」（和語音同時），越靠近越快，通過就停（設定 → 提醒可關）",
