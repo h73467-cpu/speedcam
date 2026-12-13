@@ -10,4 +10,5 @@ node_modules/
 
 # 文件只存本機，不上 GitHub
 NightOwl_*.docx
+NightOwl_*.pdf
 scripts/docs/
