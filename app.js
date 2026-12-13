@@ -70,8 +70,9 @@
     dist: $(".hud-dist-num"),
     distLabel: $(".hud-dist-label"),
     compass: $(".hud-compass"),
-    needle: $(".cmp-needle"),
     heading: $(".hud-compass-label"),
+    rose: $(".cmp-rose"),
+    roseLetters: [...document.querySelectorAll(".hud-compass-dial text")],
     limitBox: $(".hud-limit"),
     limit: $(".hud-limit b"),
     start: $("#start"),
@@ -168,9 +169,26 @@
     syncCountdown();
   }
 
-  // 羅盤：北方朝上的刻度盤，指針指向車頭方向；下方寫方位字＋度數
-  // 停車時保留最後的方向（車頭沒變）；指針轉動走最短的路，不會從 359° 繞一圈到 0°
-  let needleDeg = null;
+  // 羅盤：指針固定朝上＝車頭方向，刻度盤跟著轉（車頭朝東時「北」在左邊）；下方寫方位字＋度數
+  // 停車時保留最後的方向（車頭沒變）；刻度盤慢慢轉過去、走最短的路，不會從 359° 繞一圈到 0°
+  // 方位字只移動位置、不跟著轉，永遠是正的
+  let roseWant = 0, roseShown = 0, roseRaf = 0;
+  function placeRose() {
+    roseRaf = 0;
+    const diff = roseWant - roseShown;
+    roseShown = Math.abs(diff) < 0.3 ? roseWant : roseShown + diff * 0.15;
+    el.rose.setAttribute("transform", `rotate(${(-roseShown).toFixed(1)})`);
+    for (const t of el.roseLetters) {
+      const a = rad(Number(t.dataset.deg) - roseShown);
+      t.setAttribute("x", (31 * Math.sin(a)).toFixed(1));
+      t.setAttribute("y", (-31 * Math.cos(a)).toFixed(1));
+    }
+    if (roseShown !== roseWant) roseRaf = requestAnimationFrame(placeRose);
+  }
+  function turnRose(deg) {
+    roseWant = deg;
+    if (!roseRaf && roseShown !== roseWant) roseRaf = requestAnimationFrame(placeRose);
+  }
   function headingNow() {
     if (state.mode === "demo") return simHeading;
     return state.mode ? motion.heading : null;
@@ -178,12 +196,8 @@
   function renderCompass() {
     const h = headingNow();
     el.compass.classList.toggle("is-none", h == null);
-    if (h == null) { setText(el.heading, "--"); needleDeg = null; return; }
-    if (needleDeg == null) needleDeg = h;
-    else needleDeg += ((h - needleDeg + 540) % 360) - 180;
-    const r = Math.round(needleDeg * 10) / 10;
-    const tf = `rotate(${r}deg)`;
-    if (el.needle.style.transform !== tf) el.needle.style.transform = tf;
+    if (h == null) { setText(el.heading, "--"); return; } // 沒有方向：刻度盤停在原地，不畫指針
+    turnRose(roseWant + ((h - roseWant + 540) % 360) - 180);
     const deg = Math.round((h + 360) % 360) % 360;
     setText(el.heading, `${DIR_NAMES[Math.round(deg / 45) % 8]} ${deg}°`);
   }
@@ -1056,10 +1070,10 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.1";
+  const APP_VERSION = "2026-12-13.2";
   const WHATS_NEW = [
     "車速改成綠色大字，超速變紅色；畫面上的字都改成清楚的顏色，「平時變暗」只調暗貓頭鷹眼睛",
-    "測速畫面加羅盤：指針指向車頭方向，下面寫方位和度數（例：東北 45°）；設定 → 畫面顯示可關",
+    "測速畫面加羅盤：指針固定朝前（車頭），刻度盤跟著方向轉，下面寫方位和度數（例：東北 45°）；設定 → 畫面顯示可關",
     "最後 100 公尺倒數嘟聲：100 公尺語音講完後「嘟、嘟」，越靠近越快，通過就停（設定 → 提醒可關）",
     "回到記住的位置：線改成箭頭，永遠指向目的地；距離放在兩點中間；上方改說「目的地在右手邊」，不再寫「向右轉」，避免看成幾公里後右轉",
     "導引畫面：車速低於 10 km/h 10 秒就切成全螢幕（原本要 1 分半）；修正 iPhone 停住時 GPS 不回報、一直不切換",

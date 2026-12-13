@@ -181,15 +181,15 @@ body.dim-idle #hud[data-level="0"] .cmp-ticks { opacity: 0.5; }
 .hud-dist-num small { font-size: 0.45em; margin-left: 0.12em; color: var(--amber-mid); }
 .hud-dist-label { margin-top: 6px; font-size: calc(16px * var(--s)); letter-spacing: 0.08em; color: #ffd27a; }
 
-/* 羅盤：北方朝上的刻度盤，指針指向車頭方向（指針的旋轉由 app.js 設定） */
+/* 羅盤：指針固定朝上＝車頭方向，刻度盤跟著車頭方向轉（「北」轉到實際北方的位置；旋轉由 app.js 設定） */
 .hud-compass { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hud-compass-dial { width: calc(min(17vw, 9svh) * var(--s)); height: auto; overflow: visible; }
 .cmp-ring { fill: none; stroke: var(--amber-mid); stroke-width: 3; }
 .cmp-ticks { fill: none; stroke: var(--amber-mid); stroke-width: 3; stroke-linecap: round; }
+.cmp-ntick { fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; }
 .hud-compass-dial text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .hud-compass-dial .cmp-n { fill: var(--red); }
-.cmp-needle { fill: var(--green); transition: transform 0.5s ease; }
-.cmp-needle circle { fill: #000; stroke: var(--green); stroke-width: 2; }
+.cmp-needle { fill: var(--green); }
 .hud-compass.is-none .cmp-needle { display: none; }
 .hud-compass-label { font-size: calc(16px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
