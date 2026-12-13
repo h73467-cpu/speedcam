@@ -1,6 +1,6 @@
 // 夜梟 Service Worker
 // ⚠ 每次發布新版都要改 VERSION，手機才會跳出「有新版本」；app.js 的 APP_VERSION、WHATS_NEW（更新內容）也一起改
-const VERSION = "2026-12-13.8";
+const VERSION = "2026-12-13.9";
 const CACHE = "nightowl-" + VERSION;
 const SHELL = [
   "./",
@@ -22,6 +22,7 @@ const SHELL = [
   "icons/favicon-32.png",
   "share.js",
   "parking.js",
+  "tour.js",
   "vendor/qrcode/qrcode.js",
   "vendor/leaflet/leaflet.js",
   "vendor/leaflet/leaflet.css",

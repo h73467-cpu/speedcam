@@ -1115,8 +1115,9 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.8";
+  const APP_VERSION = "2026-12-13.9";
   const WHATS_NEW = [
+    "第一次使用導覽：夜梟做什麼、為什麼要定位、怎麼加到手機主畫面（iPhone、Android 都有步驟圖）；設定頁最下面「使用導覽」可以再看",
     "倒數中停紅燈（車速低於 5 km/h）嘟聲先暫停，起步後接著嘟；修正 GPS 不回報時嘟聲變成連續急嘟",
     "倒數嘟聲最後更急（越近越快、音調越高），通過時補一聲「嘟——嘟」收尾，不會像突然斷掉",
     "倒數提示聲改成較低、較長的「嘟」（原本聽起來像「的、的」）",
@@ -1141,7 +1142,10 @@
     let seen = null;
     try { seen = localStorage.getItem(SEEN_KEY); localStorage.setItem(SEEN_KEY, APP_VERSION); } catch { /* 無痕模式 */ }
     // 第一次安裝不跳（沒有「更新」可言）；之前用過、版本不同才跳
-    if (seen !== APP_VERSION && (seen || localStorage.getItem(SETTINGS_KEY))) showNews();
+    const used = seen || localStorage.getItem(SETTINGS_KEY);
+    if (seen !== APP_VERSION && used) showNews();
+    // 第一次安裝：開機畫面結束後跳出導覽（已經用過夜梟的人不跳，設定頁可以再看）
+    if (!used && window.NightOwlTour && !window.NightOwlTour.done()) window.NightOwlTour.open();
   });
 
   // ---------------- 給標記／地圖頁用的介面 ----------------
