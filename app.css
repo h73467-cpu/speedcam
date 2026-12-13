@@ -187,10 +187,10 @@ body.dim-idle #hud[data-level="0"] .cmp-ticks { opacity: 0.5; }
 .cmp-ring { fill: none; stroke: var(--amber-mid); stroke-width: 3; }
 .cmp-ticks { fill: none; stroke: var(--amber-mid); stroke-width: 3; stroke-linecap: round; }
 .cmp-ntick { fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; }
-.hud-compass-dial text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
-.hud-compass-dial .cmp-n { fill: var(--red); }
+.cmp-dial text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.cmp-dial .cmp-n { fill: var(--red); }
 .cmp-needle { fill: var(--green); }
-.hud-compass.is-none .cmp-needle { display: none; }
+.cmp-dial.is-none .cmp-needle { display: none; }
 .hud-compass-label { font-size: calc(16px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* 速限：琥珀色方框「限 70」，不用紅圈交通標誌 */
@@ -715,6 +715,11 @@ body.nav-full .park-speed { display: flex; }
 #park.is-idle .park-cone { display: none; }
 #park.is-here .park-dot { background: var(--amber); box-shadow: 0 0 18px var(--amber-glow); }
 .park-foot { display: flex; flex-direction: column; gap: 4px; }
+/* 導引的羅盤：放在下方說明文字左邊，不放在導引區裡（才不會擋到斜的箭頭） */
+.park-foot-row { display: flex; align-items: center; gap: 12px; }
+.park-cmp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.park-cmp-dial { width: calc(52px * var(--s)); height: auto; overflow: visible; }
+.park-cmp-label { font-size: calc(13px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .park-hint { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
 .park-hint:empty { display: none; }
 .park-hint b { color: var(--amber); font-weight: 600; }

@@ -496,10 +496,19 @@ ${fmtLL(p)}`)}`;
     return null;
   }
 
+  // 羅盤：指針朝你面向的方向（和箭頭用同一個方向來源），刻度盤跟著轉；不知道方向時北方朝上
+  const guideCompass = App.makeCompass($(".park-cmp-dial"));
+  function drawCompass() {
+    const f = facingNow();
+    guideCompass.turn(f ? f.deg : null);
+    setText($(".park-cmp-label"), f ? App.headingText(f.deg) : "北方朝上");
+  }
+
   function draw() {
     if (guide.hidden) return;
     const spot = sim ? sim.spot : get(target);
     if (!spot) return;
+    drawCompass();
     setText($(".park-dest-name"), destName(spot));
     if (!me) {
       setText($(".park-dist"), "--");

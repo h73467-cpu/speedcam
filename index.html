@@ -62,7 +62,7 @@
 
     <section class="hud-next">
       <div class="hud-compass" data-show="showCompass">
-        <svg class="hud-compass-dial" viewBox="-50 -50 100 100" aria-hidden="true">
+        <svg class="cmp-dial hud-compass-dial" viewBox="-50 -50 100 100" aria-hidden="true">
           <g class="cmp-rose">
             <circle class="cmp-ring" r="47"/>
             <path class="cmp-ticks" d="M47 0h-7M0 47v-7M-47 0h7M33.2-33.2l-4 4M33.2 33.2l-4-4M-33.2 33.2l4-4M-33.2-33.2l4 4"/>
@@ -331,7 +331,21 @@
       <b class="park-dist">--</b>
     </div>
     <div class="park-foot">
-      <small class="park-hint"></small>
+      <div class="park-foot-row">
+        <div class="park-cmp">
+          <svg class="cmp-dial park-cmp-dial" viewBox="-50 -50 100 100" aria-hidden="true">
+            <g class="cmp-rose">
+              <circle class="cmp-ring" r="47"/>
+              <path class="cmp-ticks" d="M47 0h-7M0 47v-7M-47 0h7M33.2-33.2l-4 4M33.2 33.2l-4-4M-33.2 33.2l4-4M-33.2-33.2l4 4"/>
+              <path class="cmp-ntick" d="M0-47v10"/>
+            </g>
+            <text class="cmp-n" data-deg="0" y="-31">北</text><text data-deg="90" x="31">東</text><text data-deg="180" y="31">南</text><text data-deg="270" x="-31">西</text>
+            <g class="cmp-needle"><path d="M0-24 8 10 0 4-8 10Z"/></g>
+          </svg>
+          <span class="park-cmp-label">--</span>
+        </div>
+        <small class="park-hint"></small>
+      </div>
       <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
       <p class="park-status"></p>
     </div>
