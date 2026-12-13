@@ -376,11 +376,14 @@ ${fmtLL(p)}`)}`;
   // ---------------- 導引：我的位置（自己開 GPS） ----------------
   let watchId = null;
   let me = null; // { lat, lng, acc, alt }
-  // GPS 給的行進方向（或兩次定位算出來的）；driveAt：最後一次車速夠快的時間
-  // 開車時手機的指南針會被車子的金屬、喇叭磁鐵干擾，所以開車（含停紅燈 1 分鐘內）只用 GPS 方向
-  let walk = { heading: null, anchor: null, driveAt: 0 };
+  // GPS 給的行進方向（或兩次定位算出來的）
+  // mode：drive 開車中（含停紅燈、停車還沒下車走路）／walk 走路／null 還不知道
+  //   開車時手機的指南針會被車子的金屬、喇叭磁鐵干擾，手機立在支架上方向也不對 → 開車模式只用 GPS 方向；
+  //   停下來時保留最後的行車方向，下車實際走了 20 公尺才換成走路模式（才開始用手機指南針）
+  //   （原本停 1 分鐘就改用手機指南針，車上停著時方位亂飄、完全不對；2026-12-13 使用者回報）
+  // 停著時 GPS 會飄幾公尺，不能拿來算方向：要真的有在動（速度 ≥ 0.5 m/s，或移動超過誤差的 2 倍）才更新
+  let walk = { heading: null, anchor: null, mode: null, stopAt: null };
   const DRIVE_MS = 2.5; // 公尺／秒（約 9 km/h）以上當作在開車
-  const DRIVE_HOLD = 60000;
   function startGps() {
     if (!("geolocation" in navigator) || watchId != null) return;
     const last = App.lastPosition();
@@ -389,13 +392,20 @@ ${fmtLL(p)}`)}`;
       const c = pos.coords;
       me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, alt: c.altitude };
       setText($(".park-status"), "");
-      if ((c.speed ?? 0) >= DRIVE_MS) walk.driveAt = Date.now();
-      if (Number.isFinite(c.heading) && c.heading >= 0 && (c.speed ?? 0) > 0.8) { walk.heading = c.heading; walk.anchor = me; }
+      const v = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null; // iPhone 不知道速度時給 -1
+      if (v != null && v >= DRIVE_MS) { walk.mode = "drive"; walk.stopAt = null; }
+      else if (walk.mode === "drive") {
+        // 開車後停下來：從停下的位置走了 20 公尺以上（而且不是 GPS 飄）才算下車走路
+        if (!walk.stopAt) walk.stopAt = me;
+        else if (distM(walk.stopAt, me) >= Math.max(20, 2 * (c.accuracy || 0)) && c.accuracy < 30 && (v == null || v >= 0.5)) walk.mode = "walk";
+      } else if (!walk.mode && v != null && v >= 0.5) walk.mode = "walk";
+      const moving = v == null ? null : v >= 0.5;
+      if (Number.isFinite(c.heading) && c.heading >= 0 && v != null && v > 1) { walk.heading = c.heading; walk.anchor = me; }
       else if (!walk.anchor) walk.anchor = me;
-      else if (distM(walk.anchor, me) >= 8 && c.accuracy < 30) {
+      else if (moving !== false && c.accuracy < 30 && distM(walk.anchor, me) >= Math.max(10, 2 * c.accuracy)) {
         walk.heading = bearing(walk.anchor, me);
         walk.anchor = me;
-      }
+      } else if (moving === false) walk.anchor = me; // 停著：起點跟著飄，不累積成假的移動
       draw();
     }, (err) => {
       setText($(".park-status"), err.code === 1 ? "沒有定位權限，請到手機設定允許夜梟使用位置" : "暫時抓不到 GPS，請到空曠處");
@@ -405,7 +415,7 @@ ${fmtLL(p)}`)}`;
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     me = null;
-    walk = { heading: null, anchor: null, driveAt: 0 };
+    walk = { heading: null, anchor: null, mode: null, stopAt: null };
   }
 
   // ---------------- 導引畫面（分半／全螢幕） ----------------
@@ -414,7 +424,6 @@ ${fmtLL(p)}`)}`;
   let target = "cur";
   let rayWant = null, rayShown = null, rayRaf = 0; // 線的角度（螢幕上，0＝正上方），慢慢轉過去不要跳
   let fracWant = 1, fracShown = 1; // 線的長度（撐滿＝1），也慢慢變
-  let farthest = 0; // 這次導引看過最遠的距離：線撐滿時的距離
   let arrivedSaid = false;
   const PAD_X = 34, PAD_Y = 46, MIN_LEN = 56; // 兩端留給藍點、圖釘的空間；最短的線
 
@@ -490,7 +499,7 @@ ${fmtLL(p)}`)}`;
   function facingNow() {
     const fresh = compass != null && Date.now() - compassAt < 3000;
     if (sim) return { deg: compass, src: "模擬：依手機朝向" };
-    if (walk.heading != null && Date.now() - walk.driveAt < DRIVE_HOLD) return { deg: walk.heading, src: "依行車方向" };
+    if (walk.heading != null && walk.mode === "drive") return { deg: walk.heading, src: "依行車方向" };
     if (fresh) return { deg: compass, src: "依手機朝向" };
     if (walk.heading != null) return { deg: walk.heading, src: "依走路方向" };
     return null;
@@ -521,8 +530,9 @@ ${fmtLL(p)}`)}`;
     }
     const d = distM(me, spot);
     const b = bearing(me, spot);
-    farthest = Math.max(farthest, d);
-    const frac = farthest > 0 ? d / farthest : 1;
+    // 箭頭固定長度（撐滿導引區），只有距離數字變；最後 100 公尺才縮短，表示快到了
+    // （原本按「這次看過最遠的距離」比例縮短，從 30 公里外導引時剩 2 公里就只剩不到 1 公分；2026-12-13 使用者意見）
+    const frac = Math.min(1, d / 100);
     setText($(".park-dist"), fmtDist(d));
     const f = facingNow();
     guide.classList.toggle("is-north", !f);
@@ -555,10 +565,10 @@ ${fmtLL(p)}`)}`;
 
   // ---------------- 分半（測速＋導引）／全螢幕導引 ----------------
   // 手動：按導引畫面右上的按鈕切換，沒開自動時會記住
-  // 自動（設定「導引時走路自動全螢幕」）：走路（10 秒都低於 10 km/h）→ 全螢幕；開車（連續 3 秒 15 km/h 以上）→ 分半
-  //   只在「走路↔開車」改變的那一刻切換，所以手動切過之後不會馬上被切回去；停紅燈超過 10 秒會切成全螢幕，起步 3 秒切回分半
+  // 自動（設定「導引時走路自動全螢幕」）：走路（10 秒都低於 10 km/h）→ 全螢幕；開車（連續 1.5 秒 12 km/h 以上）→ 分半
+  //   只在「走路↔開車」改變的那一刻切換，所以手動切過之後不會馬上被切回去；停紅燈超過 10 秒會切成全螢幕，起步 1.5 秒切回分半
   const S = App.settings;
-  const WALK_KMH = 10, DRIVE_KMH = 15, TO_WALK_MS = 10000, TO_DRIVE_MS = 3000;
+  const WALK_KMH = 10, DRIVE_KMH = 12, TO_WALK_MS = 10000, TO_DRIVE_MS = 1500; // 開車：12 km/h 以上 1.5 秒就切分半（原本 15 km/h、3 秒，使用者覺得遲鈍）
   const ICON_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const ICON_SPLIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16"/></svg>';
   let view = "split";
@@ -623,7 +633,6 @@ ${fmtLL(p)}`)}`;
     guide.hidden = false;
     rayShown = null;
     fracShown = fracWant = 1;
-    farthest = 0;
     arrivedSaid = false;
     // 一開始用哪種畫面：模擬導引是走路 → 全螢幕；自動 → 看現在的車速；沒開自動 → 上次選的
     const v = App.state.speed;

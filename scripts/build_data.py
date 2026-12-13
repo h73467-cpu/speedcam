@@ -187,6 +187,8 @@ def main() -> int:
         extra, new_cache, status = county.collect(fetch, parse_direct, cache)
     for slug, rows in extra.items():
         groups[slug] = county.merge(groups.get(slug, []), rows)
+    for slug in groups:  # 官方座標放錯的點換成正確座標（county.COORD_FIX）
+        groups[slug] = county.fix_coords(groups[slug])
     for slug in groups:  # 統一成 7 欄
         groups[slug] = [r + [""] if len(r) == 6 else r for r in groups[slug]]
     cache_body = json.dumps(new_cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True)

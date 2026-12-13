@@ -22,8 +22,8 @@
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
     ["display", "showPark", "記住這裡按鈕", "行車畫面和開始畫面的「記住這裡」：按一下記住目前位置（停車處、飯店、登山口）。關掉後仍可在下面「記住的位置」記住、回到這裡", true],
-    ["display", "navAuto", "導引時走路自動全螢幕", "回到記住的位置時：走路（10 秒都低於 10 km/h）導引改成全螢幕，開車時分成測速＋導引兩半。導引畫面右上的按鈕也可以自己切換", true],
-    ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛和羅盤外框調暗；車速、距離等文字保持清楚", true],
+    ["display", "navAuto", "導引時走路自動全螢幕", "回到記住的位置時：走路（10 秒都低於 10 km/h）導引改成全螢幕，開車（12 km/h 以上）時分成測速＋導引兩半。導引畫面右上的按鈕也可以自己切換", true],
+    ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛調暗；車速、距離、羅盤保持清楚", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
@@ -630,6 +630,8 @@
       return;
     }
     if (!motion.anchor) { motion.anchor = c; return; }
+    // 停著（< 3 km/h）時 GPS 會飄，不拿來算方向，起點也跟著移，羅盤保留最後的車頭方向
+    if (kmh != null && kmh < 3) { motion.anchor = c; return; }
     if (haversine(motion.anchor, c) >= 20 && (c.accuracy == null || c.accuracy < 50)) {
       motion.heading = bearing(motion.anchor.latitude, motion.anchor.longitude, c.latitude, c.longitude);
       motion.anchor = c;
@@ -647,7 +649,10 @@
       if (d > LOOK_AHEAD) continue;
       if (c.flags & 4 && !settings.techAlert) continue;
       // 接近時 GPS 誤差影響變大，角度放寬
-      const tol = d < 60 ? 75 : d < 200 ? 45 : 35;
+      // 已經鎖定（提醒過）的點放寬到 70°：官方座標有時偏離路口一兩百公尺（例：臺中崇德路與文心路口偏 250 m），
+      // 照原本 ±35° 會在 300 公尺左右就「消失」、被下一個點搶走；放寬後要真的在旁邊／後面才算通過
+      const locked = c.id === targetId;
+      const tol = locked ? Math.max(70, d < 60 ? 75 : 0) : d < 60 ? 75 : d < 200 ? 45 : 35;
       if (angDiff(bearing(lat, lng, c.lat, c.lng), heading) > tol) continue;
       // 測速點有拍攝方向：跟我的行進方向差太多（對向車道）就不提醒
       if (c.dir != null && angDiff(heading, c.dir) > 60) continue;
@@ -1115,8 +1120,12 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.10";
+  const APP_VERSION = "2026-12-13.11";
   const WHATS_NEW = [
+    "羅盤放大、字加粗，平時也不再調暗",
+    "修正測速點提早消失：已提醒的點要真的開過才算通過；臺中崇德路與文心路口科技執法的座標改到正確路口（官方資料偏了約 250 公尺）",
+    "導引：車子停著時方向不再亂飄（停著保留最後的行車方向，下車走 20 公尺後才改用手機指南針）",
+    "導引：箭頭固定長度、只有距離數字變，最後 100 公尺才縮短；開車時切回分半更快（12 km/h、1.5 秒）",
     "開始畫面、設定頁最下面加上著作權聲明",
     "第一次使用導覽：夜梟做什麼、為什麼要定位、怎麼加到手機主畫面（iPhone、Android 都有步驟圖）；設定頁最下面「使用導覽」可以再看",
     "倒數中停紅燈（車速低於 5 km/h）嘟聲先暫停，起步後接著嘟；修正 GPS 不回報時嘟聲變成連續急嘟",

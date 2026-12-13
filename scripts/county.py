@@ -330,6 +330,25 @@ def dist_m(a, b) -> float:
     return math.hypot(dlat, dlng)
 
 
+# 官方座標明顯放錯的點：{地址: (正確緯度, 正確經度)}；正確座標取自 OpenStreetMap 兩條路的交會點
+# 只改「原座標在 500 公尺內」的同地址點，避免地址相同但其實是別處的點被搬走
+COORD_FIX: dict[str, tuple[float, float]] = {
+    # 臺中市科技執法（data.gov.tw 170673）：官方座標在路口東北方約 250 m，往南開過崇德路時 300 m 就被判斷成已通過
+    # OSM：崇德路二段 × 文心路四段 交會節點 (24.17222, 120.68555)、(24.17208, 120.68553)…取平均（2026-12-13）
+    "北屯區崇德路與文心路口": (24.17215, 120.68549),
+}
+
+
+def fix_coords(rows: list[list]) -> list[list]:
+    out = []
+    for r in rows:
+        ll = COORD_FIX.get(r[5].strip()) if len(r) > 5 and isinstance(r[5], str) else None
+        if ll and dist_m((r[0], r[1]), ll) <= 500:
+            r = [ll[0], ll[1], *r[2:]]
+        out.append(r)
+    return out
+
+
 def merge(official: list[list], extra: list[list]) -> list[list]:
     """縣市資料併進警政署資料：40 公尺內已有測速點就不重複，科技執法則幫原點加上「兼闖紅燈」。"""
     out = [r + [""] if len(r) == 6 else r for r in official]

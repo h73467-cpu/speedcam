@@ -49,11 +49,9 @@ button { font: inherit; color: inherit; }
   overflow: hidden;
 }
 
-/* 平時變暗：附近沒有測速點時只調暗貓頭鷹眼睛和羅盤外框（大面積發光的部分）
+/* 平時變暗：附近沒有測速點時只調暗貓頭鷹眼睛（大面積發光的部分；羅盤 2026-12-13 起不調暗）
  * 文字一律保持清楚的顏色：調暗成灰色雖然省一點電，但開車時看不清楚（2026-12-13 使用者意見） */
 body.dim-idle #hud[data-level="0"] .hud-eyes { opacity: 0.32; }
-body.dim-idle #hud[data-level="0"] .cmp-ring,
-body.dim-idle #hud[data-level="0"] .cmp-ticks { opacity: 0.5; }
 #hud > * { transition: opacity 0.6s ease; }
 
 /* 100m 內全畫面染琥珀色，超速改紅色脈動 */
@@ -183,15 +181,16 @@ body.dim-idle #hud[data-level="0"] .cmp-ticks { opacity: 0.5; }
 
 /* 羅盤：指針固定朝上＝車頭方向，刻度盤跟著車頭方向轉（「北」轉到實際北方的位置；旋轉由 app.js 設定） */
 .hud-compass { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.hud-compass-dial { width: calc(min(17vw, 9svh) * var(--s)); height: auto; overflow: visible; }
+.hud-compass-dial { width: calc(min(26vw, 13.5svh) * var(--s)); max-width: 46vw; height: auto; overflow: visible; } /* 2026-12-13 放大約 1.5 倍（原本太小看不清楚） */
+body.nav-split .hud-compass-dial { width: calc(min(20vw, 9svh) * var(--s)); }
 .cmp-ring { fill: none; stroke: var(--amber-mid); stroke-width: 3; }
 .cmp-ticks { fill: none; stroke: var(--amber-mid); stroke-width: 3; stroke-linecap: round; }
 .cmp-ntick { fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; }
-.cmp-dial text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.cmp-dial text { fill: var(--text); font-size: 21px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .cmp-dial .cmp-n { fill: var(--red); }
 .cmp-needle { fill: var(--green); }
 .cmp-dial.is-none .cmp-needle { display: none; }
-.hud-compass-label { font-size: calc(16px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-compass-label { font-size: calc(20px * var(--s)); font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* 速限：琥珀色方框「限 70」，不用紅圈交通標誌 */
 .hud-limit {
@@ -758,9 +757,9 @@ body.nav-full .park-speed { display: flex; }
 /* 導引的羅盤：放在下方說明文字左邊，不放在導引區裡（才不會擋到斜的箭頭） */
 .park-foot-row { display: flex; align-items: center; gap: 12px; }
 .park-cmp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.park-cmp-dial { width: calc(60px * var(--s)); height: auto; overflow: visible; }
+.park-cmp-dial { width: calc(80px * var(--s)); height: auto; overflow: visible; }
 .park-cmp-dial .cmp-needle { fill: var(--amber); } /* 指針＝目的地（和圖釘同色），和測速畫面的綠色車頭指針區分 */
-.park-cmp-label { font-size: calc(13px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.park-cmp-label { font-size: calc(15px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .park-hint { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }
 .park-hint:empty { display: none; }
 .park-hint b { color: var(--amber); font-weight: 600; }
