@@ -351,13 +351,14 @@
   // 倒數用的「嘟」：750 Hz 三角波（比純音圓潤、手機喇叭也播得出來），柔和起音、中間保持音量再收尾
   // 原本 1320 Hz、0.08 秒，聽起來像「的、的」（2026-12-13 使用者意見）
   // dur：一聲多長（秒）；越近間隔越短，聲音也跟著縮短，才不會黏在一起
-  function tick(dur = 0.17) {
+  // freq：越近音調越高（750 → 1000 Hz）；at：幾秒後播（收尾音用）
+  function tick(dur = 0.17, freq = 750, at = 0) {
     if (!audioCtx) return;
-    const t = audioCtx.currentTime + 0.01;
+    const t = audioCtx.currentTime + 0.01 + at;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = "triangle";
-    osc.frequency.value = 750;
+    osc.frequency.value = freq;
     const fade = Math.min(0.04, dur / 3);
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.linearRampToValueAtTime(0.45, t + 0.015);
@@ -368,10 +369,13 @@
     osc.stop(t + dur + 0.02);
   }
 
-  // 最後 100 公尺倒數：100 公尺的提醒之後開始「嘟、嘟」，100 公尺約 1 秒一聲，越近越快（最快 0.15 秒一聲）
+  // 最後 100 公尺倒數：100 公尺的提醒之後開始「嘟、嘟」，越近越快、音調越高
+  //   間隔＝90 + 910 ×（距離/100）^1.6 毫秒：100 m 1 秒、50 m 約 0.4 秒、20 m 約 0.17 秒、最後 0.09 秒連續急嘟
+  //   （原本是直線比例，最後不夠急，通過時像突然斷掉；2026-12-13 使用者意見）
+  // 倒數到 30 公尺內才通過 → 補一聲由高到低的「嘟—嘟」收尾，再接「已通過」語音；中途離開、按結束不播
   // 和 100 公尺的語音同時開始，不等語音講完（時速 100 時 100 公尺只有 3.6 秒，等語音講完就過了）；通過（距離 < 0 或目標消失）就停
   // GPS 約 1 秒才更新一次距離，中間用車速推算，嘟聲才會平順地變快
-  let cdTimer = 0;
+  let cdTimer = 0, cdLastD = null;
   function countdownOn() {
     const d = state.distance;
     return settings.beep && settings.countdown && state.mode && !state.paused &&
@@ -384,12 +388,25 @@
   }
   function cdLoop() {
     cdTimer = 0;
-    if (!countdownOn()) return;
+    if (!countdownOn()) {
+      const passed = cdLastD != null && cdLastD < 30 && state.mode && !state.paused &&
+        !(state.mode === "demo" && document.querySelector(".sheet:not([hidden])"));
+      if (passed && !document.hidden && settings.beep && settings.countdown) passTone();
+      cdLastD = null;
+      return;
+    }
     const moved = ((state.speed || 0) / 3.6) * Math.max(0, Date.now() - state.distAt) / 1000;
     const d = Math.max(0, state.distance - moved);
-    const gap = 150 + 850 * Math.min(1, d / 100); // 毫秒
-    if (!document.hidden) tick(Math.min(0.17, (gap / 1000) * 0.6));
+    cdLastD = d;
+    const k = Math.min(1, d / 100);
+    const gap = 90 + 910 * k ** 1.6; // 毫秒
+    if (!document.hidden) tick(Math.min(0.17, (gap / 1000) * 0.6), 1000 - 250 * k);
     cdTimer = setTimeout(cdLoop, gap);
+  }
+  // 通過的收尾音：高音拉長＋低音，「嘟——嘟」
+  function passTone() {
+    tick(0.22, 1000);
+    tick(0.3, 620, 0.26);
   }
 
   // ---------------- 語音風格 ----------------
@@ -1090,8 +1107,9 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.6";
+  const APP_VERSION = "2026-12-13.7";
   const WHATS_NEW = [
+    "倒數嘟聲最後更急（越近越快、音調越高），通過時補一聲「嘟——嘟」收尾，不會像突然斷掉",
     "倒數提示聲改成較低、較長的「嘟」（原本聽起來像「的、的」）",
     "導引畫面也加羅盤：刻度盤跟著車頭方向轉（上方＝車頭），琥珀色指針永遠指著目的地，下面寫車頭方位和度數",
     "車速改成綠色大字，超速變紅色；畫面上的字都改成清楚的顏色，「平時變暗」只調暗貓頭鷹眼睛",
