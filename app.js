@@ -15,14 +15,15 @@
     ["display", "showSpeed", "目前車速", "", true],
     ["display", "showLimit", "速限", "接近測速點時顯示", true],
     ["display", "showDistance", "下一個測速點距離", "", true],
+    ["display", "showCompass", "羅盤方向", "車頭朝哪個方位（例：東北 45°），指針指向車頭方向", true],
     ["display", "showEyes", "貓頭鷹眼睛", "越接近測速點，眼睛睜得越大", true],
     ["display", "showClock", "時鐘", "", false],
     ["display", "showGps", "GPS 狀態", "", true],
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
     ["display", "showPark", "記住這裡按鈕", "行車畫面和開始畫面的「記住這裡」：按一下記住目前位置（停車處、飯店、登山口）。關掉後仍可在下面「記住的位置」記住、回到這裡", true],
-    ["display", "navAuto", "導引時走路自動全螢幕", "回到記住的位置時：走路（1 分半都低於 10 km/h）導引改成全螢幕，開車時分成測速＋導引兩半。導引畫面右上的按鈕也可以自己切換", true],
-    ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，畫面調暗", true],
+    ["display", "navAuto", "導引時走路自動全螢幕", "回到記住的位置時：走路（10 秒都低於 10 km/h）導引改成全螢幕，開車時分成測速＋導引兩半。導引畫面右上的按鈕也可以自己切換", true],
+    ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛和羅盤外框調暗；車速、距離等文字保持清楚", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
     ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
@@ -30,6 +31,7 @@
     ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
     ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／100 公尺各提醒一次；市區太吵可以關掉", true],
     ["alert", "beep", "警示音", "", true],
+    ["alert", "countdown", "最後 100 公尺倒數嘟聲", "100 公尺語音講完後開始嘟、嘟，越靠近越快，通過就停", true, "beep"],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
     ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
   ];
@@ -67,6 +69,9 @@
     speed: $(".hud-speed-num"),
     dist: $(".hud-dist-num"),
     distLabel: $(".hud-dist-label"),
+    compass: $(".hud-compass"),
+    needle: $(".cmp-needle"),
+    heading: $(".hud-compass-label"),
     limitBox: $(".hud-limit"),
     limit: $(".hud-limit b"),
     start: $("#start"),
@@ -107,6 +112,7 @@
     paused: false,
     speed: null, // km/h
     distance: null, // 公尺，到下一個測速點
+    distAt: 0, // distance 是什麼時候算的（倒數嘟聲用來推算兩次定位之間的距離）
     limit: null,
     kind: "camera", // camera 測速照相 / section 區間測速 / tech 科技執法 / mobile 移動式 / mine 自建
     road: null, // 要講出來的道路類型：freeway / expressway / road（平面），null 不講
@@ -157,7 +163,29 @@
       const now = new Date();
       setText(el.clock, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
     }
+    if (settings.showCompass) renderCompass();
     document.body.classList.toggle("is-locked", isLocked());
+    syncCountdown();
+  }
+
+  // 羅盤：北方朝上的刻度盤，指針指向車頭方向；下方寫方位字＋度數
+  // 停車時保留最後的方向（車頭沒變）；指針轉動走最短的路，不會從 359° 繞一圈到 0°
+  let needleDeg = null;
+  function headingNow() {
+    if (state.mode === "demo") return simHeading;
+    return state.mode ? motion.heading : null;
+  }
+  function renderCompass() {
+    const h = headingNow();
+    el.compass.classList.toggle("is-none", h == null);
+    if (h == null) { setText(el.heading, "--"); needleDeg = null; return; }
+    if (needleDeg == null) needleDeg = h;
+    else needleDeg += ((h - needleDeg + 540) % 360) - 180;
+    const r = Math.round(needleDeg * 10) / 10;
+    const tf = `rotate(${r}deg)`;
+    if (el.needle.style.transform !== tf) el.needle.style.transform = tf;
+    const deg = Math.round((h + 360) % 360) % 360;
+    setText(el.heading, `${DIR_NAMES[Math.round(deg / 45) % 8]} ${deg}°`);
   }
 
   function distHint() {
@@ -292,6 +320,46 @@
       osc.stop(t + 0.18);
     }
   }
+  // 倒數用的短「嘟」：比 880 Hz 的警示音高一點，聽得出是倒數
+  function tick() {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime + 0.01;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 1320;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.3, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.1);
+  }
+
+  // 最後 100 公尺倒數：100 公尺的提醒之後開始「嘟、嘟」，100 公尺約 1 秒一聲，越近越快（最快 0.15 秒一聲）
+  // 語音還在講（100 公尺那句、超速提醒）時先不嘟，最多等 4 秒；通過（距離 < 0 或目標消失）就停
+  // GPS 約 1 秒才更新一次距離，中間用車速推算，嘟聲才會平順地變快
+  let cdTimer = 0, cdStart = 0;
+  function countdownOn() {
+    const d = state.distance;
+    return settings.beep && settings.countdown && state.mode && !state.paused &&
+      d != null && d >= 0 && d <= 100 && state.alerted.has(100) &&
+      !(state.mode === "demo" && document.querySelector(".sheet:not([hidden])"));
+  }
+  function syncCountdown() {
+    if (cdTimer || !countdownOn()) return;
+    cdStart = Date.now();
+    cdLoop();
+  }
+  function cdLoop() {
+    cdTimer = 0;
+    if (!countdownOn()) return;
+    const moved = ((state.speed || 0) / 3.6) * Math.max(0, Date.now() - state.distAt) / 1000;
+    const d = Math.max(0, state.distance - moved);
+    const speaking = "speechSynthesis" in window && speechSynthesis.speaking && Date.now() - cdStart < 4000;
+    if (!document.hidden && !speaking) tick();
+    cdTimer = setTimeout(cdLoop, 150 + 850 * Math.min(1, d / 100));
+  }
+
   // ---------------- 語音風格 ----------------
   const ZH_KIND = { camera: "測速照相", section: "區間測速", tech: "路口科技執法", mobile: "移動式測速熱點", mine: "自建測速點" };
   const EN_ROAD = { freeway: "Freeway", expressway: "Expressway", road: "Surface road" };
@@ -371,6 +439,7 @@
   const SIM_SPEEDUP = 4;
   const LIMITS = [50, 60, 70, 70, 90];
   const sim = { target: 60 };
+  let simHeading = null; // 模擬行車的車頭方向（給羅盤看）
 
   function newSimCamera() {
     if (state.alerted.size) announcePassed(state.kind);
@@ -386,6 +455,7 @@
   let demoTimer = null;
   function startDemo() {
     state.speed = 40;
+    simHeading = 30;
     newSimCamera();
     setGps("ok");
     let last = performance.now();
@@ -400,6 +470,8 @@
       state.speed += (sim.target - state.speed) * Math.min(1, dt * 0.15) + (Math.random() - 0.5) * 0.8;
       state.speed = Math.max(0, state.speed);
       state.distance -= (state.speed / 3.6) * dt;
+      state.distAt = Date.now();
+      simHeading = (30 + 50 * Math.sin(now / 15000) + 360) % 360; // 慢慢轉彎
       if (state.distance < -40) newSimCamera();
       checkAlerts();
       render();
@@ -415,6 +487,8 @@
     window.NightOwlPark?.close();
     Object.assign(state, { mode: null, paused: false, speed: null, distance: null, limit: null, kind: "camera", road: null });
     state.alerted.clear();
+    simHeading = null;
+    motion.heading = null;
     stillSince = null;
     lastFix = null;
     motion.anchor = null;
@@ -557,6 +631,7 @@
       }
       alertMemory.get(targetId).at = Date.now();
       state.distance = t.d;
+      state.distAt = Date.now();
       state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : t.cam.flags & 4 ? "tech" : "camera");
       state.limit = state.kind === "tech" ? null : t.cam.limit; // 科技執法不測速，不做超速提醒
       // 第一次鎖定這個點時決定要不要講道路類型，之後不變（避免減速時說法前後不一）
@@ -981,13 +1056,13 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-11.5";
+  const APP_VERSION = "2026-12-13.1";
   const WHATS_NEW = [
-    "設定頁版面修正：按鈕放不下時換到下一行，左邊的字不會再被擠成一字一行",
-    "測速畫面右上角加「結束」（電源圖示）：停止定位、語音，回到開始畫面；開始畫面右上角可以再「關閉夜梟」",
-    "測速資料顯示更新了幾筆：開始畫面、設定頁「測速資料」寫出最近一次新增、移除、修改幾筆",
-    "設定 → 資料涵蓋範圍：各縣市名旁顯示該縣市的 +新增、−移除、改（速限或地址改了）",
-    "手機下載到新資料時，提示會逐縣市列出更新了幾筆",
+    "車速改成綠色大字，超速變紅色；畫面上的字都改成清楚的顏色，「平時變暗」只調暗貓頭鷹眼睛",
+    "測速畫面加羅盤：指針指向車頭方向，下面寫方位和度數（例：東北 45°）；設定 → 畫面顯示可關",
+    "最後 100 公尺倒數嘟聲：100 公尺語音講完後「嘟、嘟」，越靠近越快，通過就停（設定 → 提醒可關）",
+    "回到記住的位置：線改成箭頭，永遠指向目的地；距離放在兩點中間；上方改說「目的地在右手邊」，不再寫「向右轉」，避免看成幾公里後右轉",
+    "導引畫面：車速低於 10 km/h 10 秒就切成全螢幕（原本要 1 分半）；修正 iPhone 停住時 GPS 不回報、一直不切換",
   ];
 
   const SEEN_KEY = "nightowl.seenVersion";

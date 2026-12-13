@@ -61,6 +61,15 @@
     </section>
 
     <section class="hud-next">
+      <div class="hud-compass" data-show="showCompass">
+        <svg class="hud-compass-dial" viewBox="-50 -50 100 100" aria-hidden="true">
+          <circle class="cmp-ring" r="47"/>
+          <path class="cmp-ticks" d="M0-47v7M47 0h-7M0 47v-7M-47 0h7M33.2-33.2l-4 4M33.2 33.2l-4-4M-33.2 33.2l4-4M-33.2-33.2l4 4"/>
+          <text class="cmp-n" y="-29">北</text><text x="30" y="1">東</text><text y="31">南</text><text x="-30" y="1">西</text>
+          <g class="cmp-needle"><path d="M0-38 9 6 0 0-9 6Z"/><circle r="4"/></g>
+        </svg>
+        <span class="hud-compass-label">--</span>
+      </div>
       <div class="hud-dist" data-show="showDistance">
         <span class="hud-dist-num">--</span>
         <span class="hud-dist-label">下一個測速點</span>
@@ -304,7 +313,6 @@
     <div class="park-cam" hidden></div>
     <div class="park-head">
       <div class="park-info">
-        <b class="park-dist">--</b>
         <span class="park-turn">等待 GPS 定位…</span>
       </div>
       <span class="park-speed" aria-label="目前車速"><b>--</b><small>km/h</small></span>
@@ -317,6 +325,7 @@
       <span class="park-me" aria-hidden="true"><i class="park-cone"></i><i class="park-dot"></i></span>
       <span class="park-pin" aria-hidden="true"></span>
       <b class="park-dest-name"></b>
+      <b class="park-dist">--</b>
     </div>
     <div class="park-foot">
       <small class="park-hint"></small>

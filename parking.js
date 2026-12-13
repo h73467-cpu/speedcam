@@ -182,16 +182,18 @@ ${fmtLL(p)}`)}`;
     copyText(text, "已複製位置，可以貼到 LINE");
   }
   const summary = (s) => `${s.note ? `${s.note}・` : ""}${ago(s.time)}記住${s.photo ? "・有照片" : ""}`;
-  // 相對角度 → 白話：直走／右前方／向右轉／後方
+  // 相對角度 → 白話：說「目的地在哪一邊」，不說「向右轉」
+  // （「向右轉」旁邊又寫著 2.4 公里，會被看成「2.4 公里後右轉」；這是直線方向，不是路口指示）
   function turnText(rel) {
     const a = ((rel + 540) % 360) - 180; // -180..180，正 = 右
     const abs = Math.abs(a);
     const side = a > 0 ? "右" : "左";
-    if (abs <= 20) return { big: "直走", small: "就在你正前方" };
-    if (abs <= 60) return { big: `往${side}前方`, small: `稍微向${side}偏 ${Math.round(abs)}°` };
-    if (abs <= 120) return { big: `向${side}轉`, small: `在你的${side}手邊` };
-    if (abs <= 160) return { big: `向${side}後轉`, small: `在你的${side}後方` };
-    return { big: "往回走", small: "在你後面" };
+    const off = `偏${side} ${Math.round(abs)}°`;
+    if (abs <= 20) return { big: "目的地在正前方", small: "" };
+    if (abs <= 60) return { big: `目的地在${side}前方`, small: off };
+    if (abs <= 120) return { big: `目的地在${side}手邊`, small: off };
+    if (abs <= 160) return { big: `目的地在${side}後方`, small: off };
+    return { big: "目的地在後方", small: "要往回走" };
   }
   function setText(node, s) { if (node && node.textContent !== s) node.textContent = s; }
 
@@ -442,8 +444,19 @@ ${fmtLL(p)}`)}`;
     ray.style.top = `${py}px`;
     ray.style.transform = `translate(-50%, -100%) rotate(${rayShown}deg)`;
     $(".park-me").style.transform = `translate(${px}px, ${py}px)`;
-    // 圖釘的尖端在線的尾端
+    // 圖釘的尖端在線的尾端（箭頭尖）
     $(".park-pin").style.transform = `translate(${ex - 20}px, ${ey - 37}px)`;
+    // 距離放在兩點中間；線短時移到線旁邊，不要蓋住藍點和圖釘
+    const dist = $(".park-dist");
+    const dw = dist.offsetWidth, dh = dist.offsetHeight;
+    let mx = (px + ex) / 2, my = (py + ey) / 2;
+    if (r < dw * Math.abs(sx) + dh * Math.abs(sy) + 80) {
+      const off = (Math.abs(sy) * dw + Math.abs(sx) * dh) / 2 + 18;
+      mx += sy * off; my -= sx * off; // 垂直於線、和目的地名字相反的那一側
+    }
+    mx = Math.max(dw / 2 + 2, Math.min(w - dw / 2 - 2, mx));
+    my = Math.max(dh / 2 + 2, Math.min(h - dh / 2 - 2, my));
+    dist.style.transform = `translate(${mx - dw / 2}px, ${my - dh / 2}px)`;
     // 名字放在圖釘旁邊、離開線的那一側；超出邊界就往內收
     const name = $(".park-dest-name");
     const nw = name.offsetWidth, nh = name.offsetHeight;
@@ -518,7 +531,7 @@ ${fmtLL(p)}`)}`;
     if (d > 60) arrivedSaid = false;
     if (!f) {
       setRay(b, frac); // 沒有方向：北方朝上畫
-      setText($(".park-turn"), `在你的${compassName(b)}方`);
+      setText($(".park-turn"), `目的地在你的${compassName(b)}方`);
       hint(orientOn ? "北方朝上，開始移動後線會跟著你轉" : "北方朝上，按「指南針」或開始移動，線會跟著你轉", alt);
     } else {
       const rel = (b - f.deg + 360) % 360;
@@ -531,10 +544,10 @@ ${fmtLL(p)}`)}`;
 
   // ---------------- 分半（測速＋導引）／全螢幕導引 ----------------
   // 手動：按導引畫面右上的按鈕切換，沒開自動時會記住
-  // 自動（設定「導引時走路自動全螢幕」）：走路（1 分半都低於 10 km/h）→ 全螢幕；開車（連續 3 秒 15 km/h 以上）→ 分半
-  //   只在「走路↔開車」改變的那一刻切換，所以手動切過之後不會馬上被切回去；停紅燈不會切
+  // 自動（設定「導引時走路自動全螢幕」）：走路（10 秒都低於 10 km/h）→ 全螢幕；開車（連續 3 秒 15 km/h 以上）→ 分半
+  //   只在「走路↔開車」改變的那一刻切換，所以手動切過之後不會馬上被切回去；停紅燈超過 10 秒會切成全螢幕，起步 3 秒切回分半
   const S = App.settings;
-  const WALK_KMH = 10, DRIVE_KMH = 15, TO_WALK_MS = 90000, TO_DRIVE_MS = 3000;
+  const WALK_KMH = 10, DRIVE_KMH = 15, TO_WALK_MS = 10000, TO_DRIVE_MS = 3000;
   const ICON_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const ICON_SPLIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16"/></svg>';
   let view = "split";
@@ -552,9 +565,13 @@ ${fmtLL(p)}`)}`;
   }
   function autoView() {
     if (guide.hidden || sim) return;
-    const v = App.state.speed;
+    let v = App.state.speed;
     if (v == null) return; // 沒有 GPS（隧道、地下室）就維持原狀
     const now = Date.now();
+    // iPhone 停住不動時 GPS 常常不再回報，車速會卡在最後一筆（例如減速中的 12 km/h）：
+    // 超過 5 秒沒有新定位、最後的車速又不快，就當作停住了（隧道裡車速快，不受影響）
+    const last = App.lastPosition();
+    if (v < DRIVE_KMH && last && now - (last.at || 0) > 5000) v = 0;
     if (v >= WALK_KMH) fastAt = now;
     if (v >= DRIVE_KMH) driveFrom = driveFrom || now;
     else driveFrom = 0;

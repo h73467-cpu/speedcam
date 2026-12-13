@@ -8,8 +8,9 @@
   --amber-mid: #d09440;   /* 次要的琥珀色文字 */
   --amber-glow: rgba(255, 170, 50, 0.45);
   --red: #ff4b3a;
-  --text: #ece7dc;
-  --muted: #a89d89;       /* 次要文字：調亮，老花眼也看得清楚 */
+  --green: #3ee27f;       /* 車速：平常綠色，超速變紅 */
+  --text: #f4efe6;
+  --muted: #d3c7b2;       /* 次要文字：2026-12-13 再調亮，灰色字開車時看不清楚 */
   /* 文字大小倍率（設定 → 文字大小）；車速大數字不受影響 */
   --s: 1.2;
   --line: #1c1813;
@@ -48,9 +49,11 @@ button { font: inherit; color: inherit; }
   overflow: hidden;
 }
 
-/* 平時變暗：附近沒有測速點時整個畫面調暗 */
-body.dim-idle #hud[data-level="0"] > :not(.hud-top):not(.hud-mark):not(.hud-park) { opacity: 0.32; }
-body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
+/* 平時變暗：附近沒有測速點時只調暗貓頭鷹眼睛和羅盤外框（大面積發光的部分）
+ * 文字一律保持清楚的顏色：調暗成灰色雖然省一點電，但開車時看不清楚（2026-12-13 使用者意見） */
+body.dim-idle #hud[data-level="0"] .hud-eyes { opacity: 0.32; }
+body.dim-idle #hud[data-level="0"] .cmp-ring,
+body.dim-idle #hud[data-level="0"] .cmp-ticks { opacity: 0.5; }
 #hud > * { transition: opacity 0.6s ease; }
 
 /* 100m 內全畫面染琥珀色，超速改紅色脈動 */
@@ -71,7 +74,7 @@ body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
   gap: 14px;
   min-height: 48px;
   font-size: calc(16px * var(--s));
-  color: var(--muted);
+  color: var(--text);
   letter-spacing: 0.04em;
 }
 .hud-gps { display: inline-flex; align-items: center; gap: 7px; }
@@ -143,20 +146,20 @@ body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
 }
 .hud-speed-num {
   font-size: min(42vw, 26svh);
-  font-weight: 200;
+  font-weight: 300; /* 原本 200 太細，綠色細字在陽光下不明顯 */
   line-height: 0.9;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--green);
   transition: color 0.3s ease;
 }
 .hud-speed-unit {
   margin-top: 0.6svh;
   font-size: calc(18px * var(--s));
   letter-spacing: 0.25em;
-  color: var(--muted);
+  color: var(--green);
 }
-#hud.is-over .hud-speed-num { color: var(--red); }
+#hud.is-over .hud-speed-num, #hud.is-over .hud-speed-unit { color: var(--red); }
 
 /* ---------- 距離＋速限 ---------- */
 .hud-next {
@@ -176,8 +179,19 @@ body.dim-idle #hud[data-level="0"] .hud-top { opacity: 0.5; }
   color: var(--amber);
 }
 .hud-dist-num small { font-size: 0.45em; margin-left: 0.12em; color: var(--amber-mid); }
-.hud-dist-label { margin-top: 6px; font-size: calc(16px * var(--s)); letter-spacing: 0.08em; color: var(--muted); }
-#hud[data-level="0"] .hud-dist-num { color: #b3a284; }
+.hud-dist-label { margin-top: 6px; font-size: calc(16px * var(--s)); letter-spacing: 0.08em; color: #ffd27a; }
+
+/* 羅盤：北方朝上的刻度盤，指針指向車頭方向（指針的旋轉由 app.js 設定） */
+.hud-compass { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hud-compass-dial { width: calc(min(17vw, 9svh) * var(--s)); height: auto; overflow: visible; }
+.cmp-ring { fill: none; stroke: var(--amber-mid); stroke-width: 3; }
+.cmp-ticks { fill: none; stroke: var(--amber-mid); stroke-width: 3; stroke-linecap: round; }
+.hud-compass-dial text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.hud-compass-dial .cmp-n { fill: var(--red); }
+.cmp-needle { fill: var(--green); transition: transform 0.5s ease; }
+.cmp-needle circle { fill: #000; stroke: var(--green); stroke-width: 2; }
+.hud-compass.is-none .cmp-needle { display: none; }
+.hud-compass-label { font-size: calc(16px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* 速限：琥珀色方框「限 70」，不用紅圈交通標誌 */
 .hud-limit {
@@ -639,8 +653,13 @@ body.nav-split .hud-top { min-height: 40px; }
 body.nav-full #park { top: 0; left: 0; border: 0; padding-top: calc(var(--safe-t) + 10px); }
 .park-head { display: flex; align-items: center; gap: 10px; }
 .park-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; }
-.park-dist { font-size: calc(30px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.park-turn { font-size: calc(22px * var(--s)); font-weight: 600; }
+.park-turn { font-size: calc(22px * var(--s)); font-weight: 600; color: var(--text); }
+/* 距離：放在「你」和目的地兩點的中間（位置由 parking.js 算） */
+.park-dist {
+  position: absolute; left: 0; top: 0; z-index: 2;
+  padding: 2px 10px; border-radius: 10px; border: 1.5px solid var(--amber-mid); background: #000;
+  font-size: calc(26px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+}
 .park-speed { display: none; flex: none; flex-direction: column; align-items: center; line-height: 1; padding: 4px 8px; border: 1px solid #1d2a40; border-radius: 10px; }
 .park-speed b { font-size: calc(26px * var(--s)); font-variant-numeric: tabular-nums; }
 .park-speed small { font-size: 11px; color: var(--muted); }
@@ -667,6 +686,13 @@ body.nav-full .park-speed { display: flex; }
   background: linear-gradient(to top, rgba(255, 180, 58, 0.3), var(--amber));
   transform-origin: 50% 100%;
 }
+/* 箭頭尖：像指南針的指針，永遠指向目的地 */
+.park-ray::before {
+  content: ""; position: absolute; left: 50%; top: 0;
+  transform: translate(-50%, -2px);
+  border-left: 15px solid transparent; border-right: 15px solid transparent;
+  border-bottom: 26px solid var(--amber);
+}
 .park-pin { position: absolute; left: 0; top: 0; width: 40px; height: 40px; pointer-events: none; }
 .park-pin svg { display: block; width: 100%; height: 100%; fill: var(--amber); filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
 .park-dest-name {
@@ -683,6 +709,7 @@ body.nav-full .park-speed { display: flex; }
 /* 沒有定位、已到附近：不畫線 */
 #park.is-idle .park-ray { display: none; }
 #park.is-idle .park-pin { display: none; }
+#park.is-idle .park-dist { display: none; }
 #park.is-idle .park-dest-name { transform: translate(-50%, 0) !important; left: 50%; top: 12px; max-width: 90%; font-size: calc(20px * var(--s)); }
 #park.is-idle .park-me { transform: none !important; left: 50%; top: 55%; }
 #park.is-idle .park-cone { display: none; }
