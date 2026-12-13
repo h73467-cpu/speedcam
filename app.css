@@ -426,6 +426,9 @@ body.mark-two .mark-btn--mobile { display: block; }
 .set-warn { color: #b98a3a; }
 .set-note a { color: var(--amber-mid); }
 .set-foot { margin-top: 36px; text-align: center; letter-spacing: 0.15em; }
+/* 著作權聲明（比照 MeloWalk 的頁尾：小字、置中） */
+.app-footer { margin-top: 36px; padding: 0 8px; text-align: center; font-size: 11.5px; line-height: 1.6; color: var(--muted); opacity: 0.75; letter-spacing: 0; }
+.app-footer p { margin: 0 0 6px !important; font-size: 11.5px !important; line-height: 1.6 !important; color: var(--muted) !important; }
 .set-btn {
   flex: 0 0 auto;
   padding: 10px 16px;

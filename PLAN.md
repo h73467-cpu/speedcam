@@ -396,3 +396,7 @@
 - 三張卡：夜梟做什麼 → 為什麼要定位（不上傳、要開在畫面上；「現在允許定位」當場問權限）→ 加到主畫面（iPhone／Android 分頁，依 UA 自動選）
 - 示意圖是自己畫的 SVG 簡圖（標出要按的按鈕），不用手機截圖：截圖會隨系統改版過時，也不想放別家 UI 的截圖
 - Android Chrome 有 `beforeinstallprompt` 時多一顆「立即安裝到主畫面」；已從主畫面打開（standalone）時第三張改成「已經在主畫面了」
+
+## 19. 著作權聲明（2026-12-13）
+- 比照 MeloWalk：開始畫面、設定頁最下面放小字頁尾（行車畫面不放，和 MeloWalk 跑譜頁不放一樣）；Word 文件最後一章「著作權聲明」本來就有（`scripts/docs/lib.js` 的 `copyright()`），另外列資料與素材授權
+- 文字：© 2026 F.Y.M NightOwl Speed Camera Alert. / All rights reserved. / Concept, system architecture, workflow design, feature planning, and product design by F.Y.M. / Software implementation developed with AI-assisted programming using Claude.
