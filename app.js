@@ -348,19 +348,24 @@
       osc.stop(t + 0.18);
     }
   }
-  // 倒數用的短「嘟」：比 880 Hz 的警示音高一點，聽得出是倒數
-  function tick() {
+  // 倒數用的「嘟」：750 Hz 三角波（比純音圓潤、手機喇叭也播得出來），柔和起音、中間保持音量再收尾
+  // 原本 1320 Hz、0.08 秒，聽起來像「的、的」（2026-12-13 使用者意見）
+  // dur：一聲多長（秒）；越近間隔越短，聲音也跟著縮短，才不會黏在一起
+  function tick(dur = 0.17) {
     if (!audioCtx) return;
     const t = audioCtx.currentTime + 0.01;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.frequency.value = 1320;
+    osc.type = "triangle";
+    osc.frequency.value = 750;
+    const fade = Math.min(0.04, dur / 3);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.3, t + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    gain.gain.linearRampToValueAtTime(0.45, t + 0.015);
+    gain.gain.setValueAtTime(0.45, t + dur - fade);
+    gain.gain.linearRampToValueAtTime(0.0001, t + dur);
     osc.connect(gain).connect(audioCtx.destination);
     osc.start(t);
-    osc.stop(t + 0.1);
+    osc.stop(t + dur + 0.02);
   }
 
   // 最後 100 公尺倒數：100 公尺的提醒之後開始「嘟、嘟」，100 公尺約 1 秒一聲，越近越快（最快 0.15 秒一聲）
@@ -382,8 +387,9 @@
     if (!countdownOn()) return;
     const moved = ((state.speed || 0) / 3.6) * Math.max(0, Date.now() - state.distAt) / 1000;
     const d = Math.max(0, state.distance - moved);
-    if (!document.hidden) tick();
-    cdTimer = setTimeout(cdLoop, 150 + 850 * Math.min(1, d / 100));
+    const gap = 150 + 850 * Math.min(1, d / 100); // 毫秒
+    if (!document.hidden) tick(Math.min(0.17, (gap / 1000) * 0.6));
+    cdTimer = setTimeout(cdLoop, gap);
   }
 
   // ---------------- 語音風格 ----------------
@@ -1084,8 +1090,9 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.5";
+  const APP_VERSION = "2026-12-13.6";
   const WHATS_NEW = [
+    "倒數提示聲改成較低、較長的「嘟」（原本聽起來像「的、的」）",
     "導引畫面也加羅盤：刻度盤跟著車頭方向轉（上方＝車頭），琥珀色指針永遠指著目的地，下面寫車頭方位和度數",
     "車速改成綠色大字，超速變紅色；畫面上的字都改成清楚的顏色，「平時變暗」只調暗貓頭鷹眼睛",
     "測速畫面加羅盤：指針固定朝前（車頭），刻度盤跟著方向轉，下面寫方位和度數（例：東北 45°）；設定 → 畫面顯示可關",
