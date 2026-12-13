@@ -31,7 +31,7 @@
     ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
     ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／100 公尺各提醒一次；市區太吵可以關掉", true],
     ["alert", "beep", "警示音", "", true],
-    ["alert", "countdown", "最後 100 公尺倒數嘟聲", "100 公尺語音講完後開始嘟、嘟，越靠近越快，通過就停", true, "beep"],
+    ["alert", "countdown", "最後 100 公尺倒數嘟聲", "從 100 公尺開始嘟、嘟（和語音一起），越靠近越快，通過就停", true, "beep"],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
     ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
   ];
@@ -350,9 +350,9 @@
   }
 
   // 最後 100 公尺倒數：100 公尺的提醒之後開始「嘟、嘟」，100 公尺約 1 秒一聲，越近越快（最快 0.15 秒一聲）
-  // 語音還在講（100 公尺那句、超速提醒）時先不嘟，最多等 4 秒；通過（距離 < 0 或目標消失）就停
+  // 和 100 公尺的語音同時開始，不等語音講完（時速 100 時 100 公尺只有 3.6 秒，等語音講完就過了）；通過（距離 < 0 或目標消失）就停
   // GPS 約 1 秒才更新一次距離，中間用車速推算，嘟聲才會平順地變快
-  let cdTimer = 0, cdStart = 0;
+  let cdTimer = 0;
   function countdownOn() {
     const d = state.distance;
     return settings.beep && settings.countdown && state.mode && !state.paused &&
@@ -361,7 +361,6 @@
   }
   function syncCountdown() {
     if (cdTimer || !countdownOn()) return;
-    cdStart = Date.now();
     cdLoop();
   }
   function cdLoop() {
@@ -369,8 +368,7 @@
     if (!countdownOn()) return;
     const moved = ((state.speed || 0) / 3.6) * Math.max(0, Date.now() - state.distAt) / 1000;
     const d = Math.max(0, state.distance - moved);
-    const speaking = "speechSynthesis" in window && speechSynthesis.speaking && Date.now() - cdStart < 4000;
-    if (!document.hidden && !speaking) tick();
+    if (!document.hidden) tick();
     cdTimer = setTimeout(cdLoop, 150 + 850 * Math.min(1, d / 100));
   }
 
@@ -478,7 +476,9 @@
       const now = performance.now();
       // 切到背景、或開著設定／地圖等全畫面頁（看不到行車畫面）時暫停，不要一直講話
       if (document.hidden || document.querySelector(".sheet:not([hidden])")) { last = now; return; }
-      const dt = ((now - last) / 1000) * SIM_SPEEDUP;
+      // 測速點前後 150 公尺內用正常速度：快轉時 100 公尺只要 1.5 秒，聽不到倒數嘟聲
+      const near = state.distance != null && state.distance <= 150;
+      const dt = ((now - last) / 1000) * (near ? 1 : SIM_SPEEDUP);
       last = now;
       // 車速慢慢接近目標，加一點抖動
       state.speed += (sim.target - state.speed) * Math.min(1, dt * 0.15) + (Math.random() - 0.5) * 0.8;
@@ -1070,11 +1070,11 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-13.2";
+  const APP_VERSION = "2026-12-13.3";
   const WHATS_NEW = [
     "車速改成綠色大字，超速變紅色；畫面上的字都改成清楚的顏色，「平時變暗」只調暗貓頭鷹眼睛",
     "測速畫面加羅盤：指針固定朝前（車頭），刻度盤跟著方向轉，下面寫方位和度數（例：東北 45°）；設定 → 畫面顯示可關",
-    "最後 100 公尺倒數嘟聲：100 公尺語音講完後「嘟、嘟」，越靠近越快，通過就停（設定 → 提醒可關）",
+    "最後 100 公尺倒數嘟聲：從 100 公尺開始「嘟、嘟」（和語音同時），越靠近越快，通過就停（設定 → 提醒可關）",
     "回到記住的位置：線改成箭頭，永遠指向目的地；距離放在兩點中間；上方改說「目的地在右手邊」，不再寫「向右轉」，避免看成幾公里後右轉",
     "導引畫面：車速低於 10 km/h 10 秒就切成全螢幕（原本要 1 分半）；修正 iPhone 停住時 GPS 不回報、一直不切換",
   ];
