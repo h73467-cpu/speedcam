@@ -12,3 +12,7 @@ node_modules/
 NightOwl_*.docx
 NightOwl_*.pdf
 scripts/docs/
+
+# 推播伺服器本機測試用的金鑰
+push/.dev.vars
+push/.wrangler/

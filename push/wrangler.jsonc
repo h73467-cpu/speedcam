@@ -1,0 +1,19 @@
+// 夜梟 計時提醒推播（Cloudflare Workers）
+// 部署：cd push && npx wrangler deploy
+// 只存：提醒時間、名稱、推播代碼（瀏覽器給的匿名網址＋金鑰）；不存位置；送完就刪
+{
+  "name": "nightowl-push",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "nightowl-push", "database_id": "c464b946-4777-4373-82dc-c38d414dc365" }
+  ],
+  "vars": {
+    // VAPID 公鑰（App 的 push.js 也有一份）；私鑰用 npx wrangler secret put VAPID_PRIVATE_JWK 設定
+    "VAPID_PUBLIC": "BOq-BbAh067Q2f8WR9HOxolovkXCSLBmnYYxXUa0QMPEp4lJzrxVDM1a_3z9wvPGC2TsHd6zXuUAoU_jptp9WoQ",
+    "VAPID_SUBJECT": "https://h73467-cpu.github.io/speedcam/",
+    "ALLOW_ORIGINS": "https://h73467-cpu.github.io"
+  }
+}

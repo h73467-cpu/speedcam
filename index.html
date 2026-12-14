@@ -341,12 +341,14 @@
         <small class="spot-ext-note">按下去會把目的地交給該 App；有在該 App 下載離線地圖，沒網路也能導航</small>
       </div>
       <div class="spot-timer">
-        <span class="spot-timer-label">停車計時<small class="spot-timer-left"></small></span>
+        <span class="spot-timer-label">計時提醒<small class="spot-timer-left"></small></span>
         <span class="spot-timer-btns">
           <button type="button" class="set-btn" data-min="30">30 分</button><button type="button" class="set-btn" data-min="60">1 小時</button><button type="button" class="set-btn" data-min="120">2 小時</button><button type="button" class="set-btn" data-min="180">3 小時</button>
-          <button type="button" class="set-btn spot-timer-off" hidden>取消計時</button>
+          <button type="button" class="set-btn" data-add="30" hidden>延長 30 分</button><button type="button" class="set-btn" data-add="60" hidden>延長 1 小時</button>
+          <button type="button" class="set-btn spot-timer-off" hidden>結束計時</button>
         </span>
-        <span class="spot-timer-extra" hidden><button type="button" class="set-btn spot-timer-cal">加到手機行事曆</button><small>夜梟開著時，到期前 10 分鐘和到期時會語音提醒；關掉夜梟也要提醒，請加到行事曆</small></span>
+        <small class="spot-timer-status"></small>
+        <span class="spot-timer-extra" hidden><button type="button" class="set-btn spot-timer-cal">加到手機行事曆</button></span>
       </div>
       <button type="button" class="set-btn spot-make-cur" hidden>設為目前位置</button>
       <p class="set-warn spot-warn" hidden></p>

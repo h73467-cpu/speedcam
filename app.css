@@ -885,7 +885,9 @@ body.nav-full .park-speed { display: flex; }
 .spot-timer-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .spot-timer-extra { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .spot-timer-extra[hidden] { display: none; }
-.spot-timer-extra small { color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
+.spot-timer-btns [hidden] { display: none; }
+.spot-timer-status { color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
+.spot-timer-status.is-warn { color: #ffb0a0; }
 .spot-ext-note { color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
 
 /* 按完「記住這裡」的復原列 */

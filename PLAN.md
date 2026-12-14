@@ -482,3 +482,21 @@
 - `fix_coords` 的安全距離 500 m → 1.5 km（臺中有偏 1.2 km 的）
 - 手機更新時這些點會顯示成「+18 −18」（座標改了，算移除＋新增）
 - 之後新加的縣市資料，可以再跑：`uv run --no-project --with osmium python scripts/check_coords.py taiwan.osm.pbf [縣市檔名]`
+
+## 25. 計時提醒推播（2026-12-14，版本 2026-12-14.3）
+起因：停車計時只在夜梟開著時講話；下車後手機放口袋、螢幕一熄就沒用。改用 Web Push，鎖螢幕、夜梟關掉也收得到。
+- 名稱改「計時提醒」：「記住這裡」不限停車（飯店退房、登山回程、朋友家…），通知標題用確認頁的備註，例「夜梟・B2 停車場」
+- 兩則通知：到期前 10 分鐘、到期（到期那則會留在畫面上）；Android 通知上有「延長 1 小時」（iPhone 網頁通知沒有按鈕，點了開夜梟再按延長）
+- 確認頁：設定後按鈕換成「延長 30 分／延長 1 小時／結束計時」；狀態寫「已排好通知…」或收不到的原因＋「加到手機行事曆」
+- 自動結束：導引走到「已到附近」；在這個位置 50 m 內、3 分鐘內車速到 15 km/h（開走了）；按「記住這裡」記新位置（復原會重排）
+- 收不到推播時（沒權限、iPhone 沒從主畫面打開、iOS < 16.4、連不上伺服器）：夜梟開著照樣語音提醒，建議加行事曆
+- 伺服器 `push/`：Cloudflare Workers `nightowl-push`（https://nightowl-push.nightowl-tw.workers.dev）＋ D1 `nightowl-push`，免費方案
+  - API：`PUT /timer/:id`（token、推播代碼、到期時間、名稱）、`POST /timer/:id/extend`、`DELETE /timer/:id`；id、token 由手機隨機產生，存 IndexedDB `nightowl/kv` 的 `timer`（Service Worker 延長時要用）
+  - 每分鐘排程送出到時間的通知（VAPID ES256 JWT＋RFC 8291 aes128gcm，全用 WebCrypto，不靠套件）；送完、取消、推播代碼失效（404/410）就刪；到期 1 小時後整筆刪
+  - 只收 `https://h73467-cpu.github.io` 來的請求；推播代碼只接受 Google／Mozilla／Apple／Microsoft 的推播網址；最長 24 小時
+  - 不存位置，只存時間、名稱、推播代碼
+  - VAPID 公鑰在 `push/wrangler.jsonc` 和 `parking.js`；私鑰只在 Cloudflare 密鑰（`VAPID_PRIVATE_JWK`），repo 沒有、本機也刪了。要換金鑰：重產一組、`npx wrangler secret put VAPID_PRIVATE_JWK`、改兩處公鑰（手機下次設定時會自動重新訂閱）
+  - 部署：`cd push && npx wrangler deploy`；資料表：`npx wrangler d1 execute nightowl-push --remote --file=schema.sql`；看紀錄：`npx wrangler tail nightowl-push`
+  - 帳號：使用者的 Cloudflare 帳號，workers.dev 子網域 `nightowl-tw`
+- 測試：加密用 `http_ece` 解得回來；JWT 簽章驗證通過；API（其他網站 403、token 錯 403、延長、假推播網址擋掉、刪除）；雲端排程有送出並刪掉；畫面（有推播／沒推播）、開走與導引到達自動結束、Service Worker 兩則通知與「延長 1 小時」都用模擬環境測過
+- 待使用者實機測：Android Chrome、iPhone（主畫面）各設一次 30 分鐘，鎖螢幕等通知

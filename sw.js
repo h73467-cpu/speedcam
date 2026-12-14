@@ -1,6 +1,6 @@
 // 夜梟 Service Worker
 // ⚠ 每次發布新版都要改 VERSION，手機才會跳出「有新版本」；app.js 的 APP_VERSION、WHATS_NEW（更新內容）也一起改
-const VERSION = "2026-12-14.2";
+const VERSION = "2026-12-14.3";
 const CACHE = "nightowl-" + VERSION;
 const SHELL = [
   "./",
@@ -45,6 +45,74 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("message", (e) => {
   if (e.data && e.data.type === "skip-waiting") self.skipWaiting();
 });
+
+// ---------------- 計時提醒推播（push/ 的 Cloudflare Worker 送來） ----------------
+// 內容：{ id, kind: "warn" | "end", end, label }；Android 通知上有「延長 1 小時」（iPhone 網頁通知沒有按鈕）
+// id、token 存在 IndexedDB nightowl/kv 的 timer（parking.js 寫入），延長時要用
+const PUSH_URL = "https://nightowl-push.nightowl-tw.workers.dev";
+function kv(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("nightowl", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const t = req.result.transaction("kv", mode);
+      const r = fn(t.objectStore("kv"));
+      t.oncomplete = () => resolve(r && r.result);
+      t.onerror = () => reject(t.error);
+    };
+  });
+}
+const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+function timerNote(title, body, d, extra = {}) {
+  return self.registration.showNotification(title, {
+    body, tag: "nightowl-timer", renotify: true, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    vibrate: [300, 150, 300, 150, 300], data: d,
+    actions: [{ action: "extend", title: "延長 1 小時" }], ...extra,
+  });
+}
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { /* 壞掉的內容也要跳通知 */ }
+  const name = d.label || "記住的位置";
+  e.waitUntil((async () => {
+    try {
+      const t = await kv("readonly", (s) => s.get("timer"));
+      if (t && t.id === d.id && d.end && t.end !== d.end) await kv("readwrite", (s) => s.put({ ...t, end: d.end }, "timer"));
+    } catch { /* 讀不到也照樣通知 */ }
+    const body = d.kind === "warn" ? `時間剩 10 分鐘（${hhmm(d.end)} 到期）` : d.end ? `時間到了（${hhmm(d.end)}）` : "計時提醒";
+    await timerNote(`夜梟・${name}`, body, d, { requireInteraction: d.kind === "end" });
+  })());
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  if (e.action === "extend") { e.waitUntil(extendTimer(60, e.notification.data || {})); return; }
+  e.waitUntil(openApp());
+});
+async function extendTimer(minutes, d) {
+  try {
+    const t = await kv("readonly", (s) => s.get("timer"));
+    if (!t) throw new Error("no timer");
+    const res = await fetch(`${PUSH_URL}/timer/${t.id}/extend`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: t.token, minutes }),
+    });
+    const j = await res.json();
+    if (!j.end) throw new Error(j.error || "extend");
+    await kv("readwrite", (s) => s.put({ ...t, end: j.end }, "timer"));
+    await timerNote(`夜梟・${d.label || "記住的位置"}`, `已延長到 ${hhmm(j.end)}，到期前 10 分鐘再通知你`, { ...d, end: j.end }, { actions: [], silent: true });
+  } catch {
+    await timerNote("夜梟", "延長失敗，請打開夜梟再設定一次", d, { actions: [] });
+  }
+}
+async function openApp() {
+  const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const w = wins.find((c) => c.url.startsWith(self.registration.scope));
+  if (w) {
+    w.postMessage({ type: "open-timer" });
+    return w.focus();
+  }
+  return self.clients.openWindow("./?timer=1");
+}
 
 // ---------------- 地圖圖磚：存下看過的，沒網路時還看得到 ----------------
 // 只存使用者真的看過的圖磚（OpenStreetMap 禁止大量預先下載）；最多 TILE_MAX 張，超過刪最舊的

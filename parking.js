@@ -58,6 +58,7 @@ window.NightOwlPark = (() => {
       return App.toast("存不下，手機空間不足");
     }
     undo = { cur: old, prev: oldPrev };
+    if (old && old.timerEnd) pushCancel(); // 計時跟著舊位置走：記了新位置就取消（復原時重排）
     App.hideToast?.();
     if (!warn && spot.acc > 50) warn = `GPS 誤差約 ${Math.round(spot.acc)} 公尺，位置可能不準`;
     showBar(warn ? `已記住這裡・${warn}` : `已記住這裡${spot.acc ? `（誤差約 ${Math.round(spot.acc)} 公尺）` : ""}`);
@@ -73,6 +74,7 @@ window.NightOwlPark = (() => {
     store("prev", null);
     if (u.cur) store("cur", u.cur);
     if (u.prev) store("prev", u.prev);
+    if (u.cur && u.cur.timerEnd > Date.now()) pushSchedule(u.cur.timerEnd, timerName(u.cur)).then((why) => update("cur", { pushOk: !why, pushWhy: why }));
     hideBar();
     refresh();
     App.toast(u.cur ? "已換回原本的位置" : "已取消");
@@ -552,7 +554,12 @@ ${fmtLL(p)}`)}`;
       hint("GPS 有 10～30 公尺誤差，請看看四周");
       setRay(null);
       guide.classList.add("is-here");
-      if (!arrivedSaid && !sim) { arrivedSaid = true; App.speak?.("已到達附近"); }
+      if (!arrivedSaid && !sim) {
+        arrivedSaid = true;
+        const timing = target === "cur" && get("cur")?.timerEnd;
+        App.speak?.(timing ? "已到達附近，計時提醒已結束" : "已到達附近");
+        if (timing) endTimer();
+      }
       return;
     }
     guide.classList.remove("is-here");
@@ -775,6 +782,7 @@ ${fmtLL(p)}`)}`;
   // ---------------- 行車畫面按鈕、開始畫面、設定頁 ----------------
   function hud() {
     mini();
+    watchLeave();
     const cur = get("cur");
     setText($(".hud-park-sub"), cur ? (cur.timerEnd ? timerSummary(cur) : `已記住：${ago(cur.time)}`) : "");
   }
@@ -803,9 +811,15 @@ ${fmtLL(p)}`)}`;
     if (!(await startCompass(true))) App.toast("這支手機的瀏覽器不提供指南針，請拿著手機走幾步");
   });
 
-  // ---------------- 停車計時 ----------------
-  // 目前這筆加上 timerEnd（到期時間，毫秒）；夜梟開著時：到期前 10 分鐘、到期各提醒一次（語音＋震動＋提示，有通知權限再跳通知）
-  // 網頁關掉就沒辦法提醒 → 提供「加到手機行事曆」（.ics，含到期前 10 分鐘、到期兩個鬧鐘）
+  // ---------------- 計時提醒（停車、飯店退房、登山回程…「記住這裡」不限停車） ----------------
+  // 記住的那筆加上 timerEnd（到期時間，毫秒）
+  // 推播（2026-12-14）：交給 nightowl-push（Cloudflare Workers，push/）在到期前 10 分鐘、到期各送一則通知，
+  //   鎖螢幕、夜梟關掉也收得到；只送提醒時間、名稱、推播代碼，不送位置；送完伺服器就刪
+  //   iPhone 要 iOS 16.4 以上、從主畫面打開夜梟才有推播；不能推播時改建議「加到手機行事曆」
+  // 自動結束：導引走到 30 公尺內「已到附近」、從這個位置 50 公尺內開車離開（≥ 15 km/h）、按「記住這裡」記了新位置
+  // 夜梟開著時另外自己語音提醒（推播沒到也有）
+  const PUSH_URL = "https://nightowl-push.nightowl-tw.workers.dev";
+  const VAPID_PUBLIC = "BOq-BbAh067Q2f8WR9HOxolovkXCSLBmnYYxXUa0QMPEp4lJzrxVDM1a_3z9wvPGC2TsHd6zXuUAoU_jptp9WoQ";
   const pad2 = (n) => String(n).padStart(2, "0");
   const clock = (ms) => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
   function leftText(ms) {
@@ -815,8 +829,83 @@ ${fmtLL(p)}`)}`;
   }
   function timerSummary(s) {
     if (!s || !s.timerEnd) return "";
-    return `停車到 ${clock(s.timerEnd)}（${leftText(s.timerEnd - Date.now())}）`;
+    return `計時到 ${clock(s.timerEnd)}（${leftText(s.timerEnd - Date.now())}）`;
   }
+  const timerName = (s) => (s && s.note) || "記住的位置";
+
+  // ---- IndexedDB（和 Service Worker 共用：通知上的「延長 1 小時」要拿 id、token） ----
+  function kv(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open("nightowl", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv");
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const t = req.result.transaction("kv", mode);
+        const r = fn(t.objectStore("kv"));
+        t.oncomplete = () => resolve(r && r.result);
+        t.onerror = () => reject(t.error);
+      };
+    });
+  }
+  const kvGet = (k) => kv("readonly", (st) => st.get(k)).catch(() => null);
+  const kvSet = (k, v) => kv("readwrite", (st) => (v == null ? st.delete(k) : st.put(v, k))).catch(() => null);
+
+  const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64u = (str) => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const randomId = () => b64u(crypto.getRandomValues(new Uint8Array(18)));
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+  // 為什麼不能推播（null = 可以）
+  function pushBlocker() {
+    if (!("serviceWorker" in navigator) || !("Notification" in window)) return "unsupported";
+    if (isIOS && !standalone()) return "ios-browser";
+    if (!("PushManager" in window)) return isIOS ? "ios-old" : "unsupported";
+    if (Notification.permission === "denied") return "denied";
+    return null;
+  }
+  const BLOCK_TEXT = {
+    "unsupported": "這個瀏覽器不支援通知",
+    "ios-browser": "iPhone 要從主畫面的夜梟圖示打開才收得到通知",
+    "ios-old": "iPhone 要更新到 iOS 16.4 以上才收得到通知",
+    "denied": "通知被關掉了，請到手機設定允許夜梟傳送通知",
+    "network": "目前連不上通知伺服器",
+  };
+
+  // 排定（或改時間）：回傳 null 成功，否則原因代碼。要在使用者按下的當下呼叫（iPhone 只在那時能問通知權限）
+  async function pushSchedule(end, label) {
+    const block = pushBlocker();
+    if (block) return block;
+    // 問權限：第一個 await 之前就呼叫，才算在使用者按下的當下
+    const perm = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== "granted") return "denied";
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      const key = sub && sub.options && sub.options.applicationServerKey;
+      if (sub && key && b64u(new Uint8Array(key)) !== VAPID_PUBLIC) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUBLIC) });
+      const t = (await kvGet("timer")) || { id: randomId(), token: randomId() };
+      const res = await fetch(`${PUSH_URL}/timer/${t.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: t.token, sub: sub.toJSON(), end, label }),
+      });
+      if (!res.ok) throw new Error("push " + res.status);
+      await kvSet("timer", { ...t, end, label });
+      return null;
+    } catch (e) {
+      console.warn("推播排程失敗", e);
+      return "network";
+    }
+  }
+  async function pushCancel() {
+    const t = await kvGet("timer");
+    await kvSet("timer", null);
+    if (!t) return;
+    fetch(`${PUSH_URL}/timer/${t.id}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: t.token }), keepalive: true }).catch(() => {});
+  }
+
   function fillTimer() {
     const s = get("cur");
     const on = viewing === "cur" && s && s.timerEnd;
@@ -824,24 +913,45 @@ ${fmtLL(p)}`)}`;
     const left = $(".spot-timer-left");
     setText(left, on ? timerSummary(s) : "");
     left.classList.toggle("is-over", !!(on && s.timerEnd < Date.now()));
+    $$(".spot-timer-btns [data-min]").forEach((b) => (b.hidden = !!on));
+    $$(".spot-timer-btns [data-add]").forEach((b) => (b.hidden = !on));
     $(".spot-timer-off").hidden = !on;
-    $(".spot-timer-extra").hidden = !on;
+    const st = $(".spot-timer-status");
+    setText(st, !on ? "選好時間後，到期前 10 分鐘和到期時通知你（鎖螢幕也會響）" : s.pushOk ? "已排好通知：到期前 10 分鐘、到期各一則，鎖螢幕也會響" : `${BLOCK_TEXT[s.pushWhy] || "收不到通知"}；夜梟開著時仍會語音提醒，建議加到手機行事曆`);
+    st.classList.toggle("is-warn", !!(on && !s.pushOk));
+    $(".spot-timer-extra").hidden = !(on && !s.pushOk);
   }
-  function setTimer(min) {
-    if (!get("cur")) return;
-    update("cur", { timerEnd: Date.now() + min * 60000, timerWarned: min <= 10, timerDone: false });
+  async function setTimerEnd(end, msg) {
+    const s = get("cur");
+    if (!s) return;
+    update("cur", { timerEnd: end, timerWarned: end - Date.now() <= 10 * 60000, timerDone: false, pushOk: false, pushWhy: null });
     fillTimer();
     refresh();
-    App.toast(`已設定停車計時：${clock(get("cur").timerEnd)} 到期`);
-    // 通知權限要在使用者按下的當下才能問
-    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+    App.toast(msg || `計時到 ${clock(end)}`);
+    const why = await pushSchedule(end, timerName(s));
+    if (get("cur")?.timerEnd !== end) return; // 這段時間又改了
+    update("cur", { pushOk: !why, pushWhy: why });
+    fillTimer();
+    if (why) App.toast(`${BLOCK_TEXT[why]}，建議加到手機行事曆`, 6000);
+  }
+  // 結束計時（取消、到了、開走、記了新位置）
+  function endTimer(msg) {
+    const s = get("cur");
+    if (!s || !s.timerEnd) return;
+    update("cur", { timerEnd: null, timerWarned: false, timerDone: false, pushOk: false, pushWhy: null });
+    pushCancel();
+    fillTimer();
+    refresh();
+    if (msg) { App.toast(msg, 5000); App.speak?.(msg); }
   }
   function notify(text) {
-    App.speak?.(text);
+    // 推播排好了：系統通知由伺服器送（避免同一件事跳兩則），這裡只講話
+    const s = get("cur");
+    if (!document.hidden) App.speak?.(text);
     if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
     App.toast(text, 10000);
-    if ("Notification" in window && Notification.permission === "granted" && navigator.serviceWorker) {
-      navigator.serviceWorker.ready.then((reg) => reg.showNotification("夜梟 停車計時", { body: text, tag: "nightowl-timer", icon: "icons/icon-192.png" })).catch(() => {});
+    if (s && !s.pushOk && "Notification" in window && Notification.permission === "granted" && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification(`夜梟・${timerName(s)}`, { body: text, tag: "nightowl-timer", icon: "icons/icon-192.png" })).catch(() => {});
     }
   }
   function checkTimer() {
@@ -850,10 +960,33 @@ ${fmtLL(p)}`)}`;
     const left = s.timerEnd - Date.now();
     if (left <= 0 && !s.timerDone) {
       update("cur", { timerDone: true, timerWarned: true });
-      notify(left > -5 * 60000 ? "停車時間到了" : `停車時間已經超過 ${Math.round(-left / 60000)} 分鐘`);
+      notify(left > -5 * 60000 ? `${timerName(s)}：時間到了` : `${timerName(s)}：已經超過 ${Math.round(-left / 60000)} 分鐘`);
     } else if (left > 0 && left <= 10 * 60000 && !s.timerWarned) {
       update("cur", { timerWarned: true });
-      notify(`停車時間剩 ${Math.ceil(left / 60000)} 分鐘`);
+      notify(`${timerName(s)}：時間剩 ${Math.ceil(left / 60000)} 分鐘`);
+    }
+  }
+  // 通知上按了「延長 1 小時」（Service Worker 改了伺服器的時間）：打開夜梟時同步回來
+  async function syncTimer() {
+    const s = get("cur");
+    const t = await kvGet("timer");
+    if (s && s.timerEnd && t && t.end && t.end !== s.timerEnd) {
+      update("cur", { timerEnd: t.end, timerWarned: t.end - Date.now() <= 10 * 60000, timerDone: false });
+      fillTimer();
+      refresh();
+    }
+  }
+  // 從這個位置開車離開：先在 50 公尺內看到自己，3 分鐘內車速到 15 km/h → 已經取車
+  let nearSpotAt = 0;
+  function watchLeave() {
+    const s = get("cur");
+    if (!s || !s.timerEnd || App.state.mode !== "gps") return;
+    const me = App.lastPosition();
+    if (!me || Date.now() - (me.at || 0) > 10000) return;
+    if (distM(me, s) <= 50) nearSpotAt = Date.now();
+    if (nearSpotAt && Date.now() - nearSpotAt < 180000 && (App.state.speed || 0) >= 15) {
+      nearSpotAt = 0;
+      endTimer("已經從這裡開走，計時提醒已結束");
     }
   }
   function calendarFile() {
@@ -861,23 +994,23 @@ ${fmtLL(p)}`)}`;
     if (!s || !s.timerEnd) return null;
     const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
     const where = `${s.lat.toFixed(6)},${s.lng.toFixed(6)}`;
-    const name = s.note ? `（${s.note}）` : "";
+    const name = timerName(s);
     const ics = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NightOwl//TW", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
       `UID:${s.timerEnd}-${where}@nightowl`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(s.timerEnd)}`, `DTEND:${z(s.timerEnd + 15 * 60000)}`,
-      `SUMMARY:停車時間到${name}`, `DESCRIPTION:夜梟 停車計時\\nhttps://www.google.com/maps/search/?api=1&query=${where}`,
+      `SUMMARY:${name}：時間到`, `DESCRIPTION:夜梟 計時提醒\\nhttps://www.google.com/maps/search/?api=1&query=${where}`,
       `GEO:${s.lat.toFixed(6)};${s.lng.toFixed(6)}`,
-      "BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY", "DESCRIPTION:停車時間剩 10 分鐘", "END:VALARM",
-      "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:停車時間到了", "END:VALARM",
+      "BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY", `DESCRIPTION:${name}：時間剩 10 分鐘`, "END:VALARM",
+      "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", `DESCRIPTION:${name}：時間到了`, "END:VALARM",
       "END:VEVENT", "END:VCALENDAR",
     ].join("\r\n");
-    return new File([ics], "nightowl-parking.ics", { type: "text/calendar" });
+    return new File([ics], "nightowl-timer.ics", { type: "text/calendar" });
   }
   async function addToCalendar() {
     const f = calendarFile();
     if (!f) return;
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      try { await navigator.share({ files: [f], title: "停車時間到" }); return; }
+      try { await navigator.share({ files: [f], title: "計時提醒" }); return; }
       catch (e) { if (e && e.name === "AbortError") return; }
     }
     const a = document.createElement("a");
@@ -888,24 +1021,35 @@ ${fmtLL(p)}`)}`;
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  $$(".spot-timer-btns [data-min]").forEach((b) => b.addEventListener("click", () => setTimer(Number(b.dataset.min))));
-  $(".spot-timer-off").addEventListener("click", () => {
-    update("cur", { timerEnd: null, timerWarned: false, timerDone: false });
-    fillTimer();
-    refresh();
-    App.toast("已取消停車計時");
-  });
+  $$(".spot-timer-btns [data-min]").forEach((b) => b.addEventListener("click", () => {
+    const end = Date.now() + Number(b.dataset.min) * 60000;
+    setTimerEnd(end, `已設定計時提醒：${clock(end)} 到期`);
+  }));
+  $$(".spot-timer-btns [data-add]").forEach((b) => b.addEventListener("click", () => {
+    const s = get("cur");
+    if (!s || !s.timerEnd) return;
+    const end = Math.max(s.timerEnd, Date.now()) + Number(b.dataset.add) * 60000;
+    setTimerEnd(end, `已延長到 ${clock(end)}`);
+  }));
+  $(".spot-timer-off").addEventListener("click", () => endTimer("已取消計時提醒"));
   $(".spot-timer-cal").addEventListener("click", addToCalendar);
   $(".spotbar-timer").addEventListener("click", () => {
     openSpot("cur");
     setTimeout(() => $(".spot-timer").scrollIntoView({ block: "center", behavior: "smooth" }), 50);
   });
+  // 點通知打開夜梟：直接開確認頁
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "open-timer") { syncTimer(); if (get("cur")) openSpot("cur"); }
+    });
+  }
+  if (/[?&]timer=1/.test(location.search) && get("cur")) setTimeout(() => openSpot("cur"), 0);
 
   refresh();
-  checkTimer();
+  syncTimer().then(checkTimer);
   setInterval(() => { refresh(); draw(); }, 30000);
   setInterval(() => { checkTimer(); if (!spotSheet.hidden) fillTimer(); }, 15000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkTimer(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncTimer().then(checkTimer); });
 
   return { hud, get: () => get("cur"), close: () => { if (!guide.hidden) closeGuide(); } };
 })();
