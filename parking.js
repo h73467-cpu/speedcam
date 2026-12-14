@@ -391,7 +391,7 @@ ${fmtLL(p)}`)}`;
   //   停下來時保留最後的行車方向，下車實際走了 20 公尺才換成走路模式（才開始用手機指南針）
   //   （原本停 1 分鐘就改用手機指南針，車上停著時方位亂飄、完全不對；2026-12-13 使用者回報）
   // 停著時 GPS 會飄幾公尺，不能拿來算方向：要真的有在動（速度 ≥ 0.5 m/s，或移動超過誤差的 2 倍）才更新
-  let walk = { heading: null, anchor: null, mode: null, stopAt: null };
+  let walk = { heading: null, anchor: null, mode: null, stopAt: null, fastAt: 0 };
   const DRIVE_MS = 2.5; // 公尺／秒（約 9 km/h）以上當作在開車
   function startGps() {
     if (!("geolocation" in navigator) || watchId != null) return;
@@ -402,14 +402,20 @@ ${fmtLL(p)}`)}`;
       me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, alt: c.altitude };
       setText($(".park-status"), "");
       const v = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null; // iPhone 不知道速度時給 -1
-      if (v != null && v >= DRIVE_MS) { walk.mode = "drive"; walk.stopAt = null; }
+      // 開車：速度連續 4 秒以上 ≥ 9 km/h、而且 GPS 夠準；只跳一下不算
+      // （2026-12-14 實測：走出大樓時 GPS 跳一下算出高速 → 誤判開車 → 箭頭用舊的移動方向，約 60 秒才變對）
+      const fast = v != null && v >= DRIVE_MS && c.accuracy < 30;
+      if (!fast) walk.fastAt = 0;
+      else if (!walk.fastAt) walk.fastAt = pos.timestamp || Date.now();
+      if (fast && (pos.timestamp || Date.now()) - walk.fastAt >= 4000) { walk.mode = "drive"; walk.stopAt = null; }
+      else if (fast) { /* 還沒滿 4 秒：先維持原本的模式 */ }
       else if (walk.mode === "drive") {
         // 開車後停下來：從停下的位置走了 20 公尺以上（而且不是 GPS 飄）才算下車走路
         if (!walk.stopAt) walk.stopAt = me;
         else if (distM(walk.stopAt, me) >= Math.max(20, 2 * (c.accuracy || 0)) && c.accuracy < 30 && (v == null || v >= 0.5)) walk.mode = "walk";
       } else if (!walk.mode && v != null && v >= 0.5) walk.mode = "walk";
       const moving = v == null ? null : v >= 0.5;
-      if (Number.isFinite(c.heading) && c.heading >= 0 && v != null && v > 1) { walk.heading = c.heading; walk.anchor = me; }
+      if (Number.isFinite(c.heading) && c.heading >= 0 && v != null && v > 1 && c.accuracy < 30) { walk.heading = c.heading; walk.anchor = me; }
       else if (!walk.anchor) walk.anchor = me;
       else if (moving !== false && c.accuracy < 30 && distM(walk.anchor, me) >= Math.max(10, 2 * c.accuracy)) {
         walk.heading = bearing(walk.anchor, me);
@@ -424,7 +430,7 @@ ${fmtLL(p)}`)}`;
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     me = null;
-    walk = { heading: null, anchor: null, mode: null, stopAt: null };
+    walk = { heading: null, anchor: null, mode: null, stopAt: null, fastAt: 0 };
   }
 
   // ---------------- 導引畫面（分半／全螢幕） ----------------
