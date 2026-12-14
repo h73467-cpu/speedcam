@@ -28,6 +28,7 @@ F_SECTION = 1  # 區間測速
 F_RED = 2  # 兼闖紅燈
 F_TECH = 4  # 科技執法（闖紅燈、不停讓行人、違規轉彎等，沒有測速）
 F_COUNTY = 8  # 來自縣市資料
+F_SCHOOL = 16  # 學區：離學校 150 公尺內（build_data.py 用 data/_schools.json 標）
 
 CATALOG_URL = "https://data.gov.tw/datasets/export/csv"
 

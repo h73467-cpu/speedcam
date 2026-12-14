@@ -34,7 +34,7 @@ window.NightOwlData = (() => {
 
   // ---------------- 測速點與分格 ----------------
   // 每筆：{ id, lat, lng, limit, dir, flags, addr, note, slug, road }
-  // flags：1 區間測速、2 兼闖紅燈、4 科技執法（不測速）、8 縣市資料
+  // flags：1 區間測速、2 兼闖紅燈、4 科技執法（不測速）、8 縣市資料、16 學區（離學校 150 公尺內）
   // 全台切成約 2 公里的格子，每次只比對附近幾格
   const CELL = 0.02;
 
@@ -50,6 +50,27 @@ window.NightOwlData = (() => {
     if (/國道|高速公路/.test(a)) return "freeway";
     return EXPRESS_RE.test(a) ? "expressway" : "road";
   }
+  // 區間測速全長（公尺）：從地址的里程「26.2K至32.2K」「137K+295m至141K+458m」「8.5-13.7K」或說明的「偵測長度1,601公尺」算
+  // 一筆寫了好幾段、長度差很多（例：「16.2至16.9公里及23.1至25.1公里」）、或只有隧道名稱 → null（不顯示區間平均速度）
+  const KM = String.raw`(\d+(?:\.\d+)?)\s*([Kk]|公里)?(?:\s*\+\s*(\d+)\s*m)?`;
+  const RANGE_RE = new RegExp(KM + String.raw`\s*(?:至|-|－|~|～)\s*(?:[^\d\s；;/及]{0,8}?\d+[甲乙丙丁]?線)?\s*` + KM, "g");
+  function sectionLen(addr, note) {
+    const m = /偵測長度\s*([\d,]+(?:\.\d+)?)\s*公尺/.exec(note || "");
+    if (m) return Math.round(Number(m[1].replace(/,/g, "")));
+    const lens = [];
+    for (const r of String(addr || "").matchAll(RANGE_RE)) {
+      if (!r[2] && !r[5]) continue; // 兩邊都沒有 K／公里：不是里程
+      const a = Number(r[1]) + (r[3] ? Number(r[3]) / 1000 : 0);
+      const b = Number(r[4]) + (r[6] ? Number(r[6]) / 1000 : 0);
+      const len = Math.abs(b - a) * 1000;
+      if (len >= 200 && len <= 25000) lens.push(len);
+    }
+    if (!lens.length) return null;
+    const max = Math.max(...lens);
+    if (lens.some((l) => l < max * 0.95)) return null; // 各段長度差超過 5%：不知道是哪一段
+    return Math.round(lens.reduce((s, l) => s + l, 0) / lens.length);
+  }
+
   let meta = null; // 目前手機上的 index.json
   let cams = [];
   let grid = new Map();
@@ -61,6 +82,7 @@ window.NightOwlData = (() => {
     for (const [slug, rows] of Object.entries(files)) {
       rows.forEach(([lat, lng, limit, dir, flags, addr, note], n) => {
         const c = { id: `${slug}:${lat},${lng}:${dir}`, lat, lng, limit, dir, flags, addr, note, slug, n, road: roadType(slug, addr, flags) };
+        if (flags & 1) c.len = sectionLen(addr, note);
         cams.push(c);
         const k = cellKey(Math.floor(lat / CELL), Math.floor(lng / CELL));
         if (!grid.has(k)) grid.set(k, []);
@@ -83,6 +105,32 @@ window.NightOwlData = (() => {
     return out;
   }
 
+  // ---------------- 事故熱點 ----------------
+  // 每筆：[緯度, 經度, 一年件數, 死亡數, 主要型態]（scripts/hotspots.py）
+  let hots = [];
+  let hotGrid = new Map();
+  function rebuildHots(rows) {
+    hots = (rows || []).map(([lat, lng, n, dead, type]) => ({ id: `hot:${lat},${lng}`, lat, lng, n, dead, type }));
+    hotGrid = new Map();
+    for (const h of hots) {
+      const k = cellKey(Math.floor(h.lat / CELL), Math.floor(h.lng / CELL));
+      if (!hotGrid.has(k)) hotGrid.set(k, []);
+      hotGrid.get(k).push(h);
+    }
+  }
+  function nearHot(lat, lng, r) {
+    const dLat = r / 111000;
+    const dLng = r / (111000 * Math.cos((lat * Math.PI) / 180));
+    const out = [];
+    for (let i = Math.floor((lat - dLat) / CELL); i <= Math.floor((lat + dLat) / CELL); i++) {
+      for (let j = Math.floor((lng - dLng) / CELL); j <= Math.floor((lng + dLng) / CELL); j++) {
+        const list = hotGrid.get(cellKey(i, j));
+        if (list) out.push(...list);
+      }
+    }
+    return out;
+  }
+
   // ---------------- 載入與同步 ----------------
   async function loadLocal() {
     try {
@@ -94,6 +142,7 @@ window.NightOwlData = (() => {
         if (rows) files[slug] = rows;
       }
       rebuild(files);
+      rebuildHots(await get("hotspots"));
     } catch (e) {
       console.warn("讀取本機測速資料失敗", e);
     }
@@ -114,7 +163,9 @@ window.NightOwlData = (() => {
     const old = meta ? meta.files : {};
     const result = { updated: false, added: 0, removed: 0, modified: 0, changed: [], counties: [] };
     // 同一個點：緯度、經度、方向、種類相同；速限、地址改了算「修改」（和 build_data.py 一樣）
-    const keyOf = (r) => `${r[0]},${r[1]},${r[3]},${r[4]}`;
+    // 學區標記（flags 16）是夜梟自己算的，不算官方資料變動
+    const plain = (r) => JSON.stringify([r[0], r[1], r[2], r[3], r[4] & ~16, ...r.slice(5)]);
+    const keyOf = (r) => `${r[0]},${r[1]},${r[3]},${r[4] & ~16}`;
 
     const files = {};
     for (const [slug, f] of Object.entries(next.files)) {
@@ -125,8 +176,8 @@ window.NightOwlData = (() => {
         rows = await r.json();
         if (meta) {
           const oldRows = (await get("file:" + slug)) || [];
-          const before = new Map(oldRows.map((r) => [keyOf(r), JSON.stringify(r)]));
-          const after = new Map(rows.map((r) => [keyOf(r), JSON.stringify(r)]));
+          const before = new Map(oldRows.map((r) => [keyOf(r), plain(r)]));
+          const after = new Map(rows.map((r) => [keyOf(r), plain(r)]));
           let added = 0, removed = 0, modified = 0;
           for (const [k, v] of after) {
             if (!before.has(k)) added++;
@@ -151,6 +202,20 @@ window.NightOwlData = (() => {
         result.updated = true;
       }
     }
+    // 事故熱點：hash 變了才下載（一年更新一次）；下載失敗不影響測速資料
+    if (next.hotspots && (!meta || !meta.hotspots || meta.hotspots.hash !== next.hotspots.hash || !hots.length)) {
+      try {
+        const r = await fetch(`data/hotspots.json?v=${next.hotspots.hash}`);
+        if (r.ok) {
+          const rows = await r.json();
+          await set("hotspots", rows);
+          rebuildHots(rows);
+        } else next.hotspots = meta && meta.hotspots;
+      } catch (e) {
+        next.hotspots = meta && meta.hotspots;
+        console.warn("事故熱點下載失敗", e);
+      }
+    }
     next.checked = Date.now();
     await set("meta", next);
     meta = next;
@@ -163,6 +228,10 @@ window.NightOwlData = (() => {
     sync,
     near,
     all: () => cams,
+    sectionLen,
+    nearHot,
+    hotCount: () => hots.length,
+    hots: () => hots,
     meta: () => meta,
     count: () => cams.length,
   };

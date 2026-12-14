@@ -276,7 +276,7 @@ window.NightOwlMarks = (() => {
   }
 
   function camPopup(c) {
-    const tags = [c.flags & 1 ? "區間測速" : "", c.flags & 4 ? "科技執法" : "", c.flags & 2 ? "兼闖紅燈" : ""].filter(Boolean).join("・");
+    const tags = [c.flags & 1 ? "區間測速" : "", c.flags & 4 ? "科技執法" : "", c.flags & 2 ? "兼闖紅燈" : "", c.flags & 16 ? "學區" : ""].filter(Boolean).join("・");
     const limit = c.limit && !(c.flags & 4) ? `速限 ${c.limit}・` : "";
     return `<div class="pop"><b>${esc(c.addr)}</b><span>${limit}${App.dirName(c.dir)}${tags ? `・${tags}` : ""}</span>${c.note ? `<span>取締：${esc(c.note)}</span>` : ""}<small>${c.flags & 8 ? "縣市警察局資料" : "警政署資料"}</small></div>`;
   }
@@ -295,6 +295,13 @@ window.NightOwlMarks = (() => {
 
     // 官方測速點：琥珀色小點（canvas 畫，全台幾千個也不卡）
     const renderer = L.canvas({ padding: 0.3 });
+    // 事故熱點：淡紅色圓圈（約 80 公尺），畫在測速點下面
+    const hot = L.layerGroup().addTo(map);
+    for (const h of Data.hots ? Data.hots() : []) {
+      L.circle([h.lat, h.lng], { renderer, radius: 80, weight: 1, color: "#ff4b3a", fillColor: "#ff4b3a", fillOpacity: 0.18 })
+        .bindPopup(() => `<div class="pop"><b>事故熱點</b><span>一年 ${h.n} 件${h.dead ? `（死亡 ${h.dead} 人）` : ""}${h.type ? `・多為${esc(h.type)}` : ""}</span><small>內政部警政署 傷亡道路交通事故資料</small></div>`)
+        .addTo(hot);
+    }
     const gov = L.layerGroup().addTo(map);
     for (const c of Data.all()) {
       const tech = c.flags & 4;

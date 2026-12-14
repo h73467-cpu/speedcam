@@ -16,8 +16,11 @@
     ["display", "showLimit", "速限", "接近測速點時顯示", true],
     ["display", "showDistance", "下一個測速點距離", "", true],
     ["display", "showCompass", "羅盤方向", "車頭朝哪個方位（例：東北 45°），指針指向車頭方向", true],
+    ["display", "showSection", "區間平均速度", "進入區間測速後顯示目前平均速度、還剩多遠；平均超速時告訴你接下來開多少就安全（只有查得到區間長度的路段）", true],
     ["display", "showEyes", "貓頭鷹眼睛", "越接近測速點，眼睛睜得越大", true],
     ["display", "showClock", "時鐘", "", false],
+    ["display", "showAlt", "海拔高度", "上方狀態列顯示 GPS 海拔（例：海拔 742 m），山區騎車、開車用；GPS 不提供高度時不顯示", true],
+    ["display", "showMirror", "抬頭顯示（HUD）按鈕", "夜間把手機平放在儀表板上，畫面左右鏡像、只留大字車速和測速提醒，反射到擋風玻璃上看；行車畫面右上的按鈕切換", true],
     ["display", "showGps", "GPS 狀態", "", true],
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
@@ -30,6 +33,8 @@
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
     ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
     ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／100 公尺各提醒一次；市區太吵可以關掉", true],
+    ["alert", "hotAlert", "事故熱點提醒", "前方 300 公尺是事故特別多的路口或路段（一年 30 件以上，內政部 A1、A2 傷亡事故資料）時語音提醒一次；國道不算", true],
+    ["alert", "schoolAlert", "學區提醒", "上下學時段（週一到週五 07:00–08:15、12:00–12:40、15:50–17:30）接近學校附近的測速點時，多提醒一句「學校附近，注意學童」。寒暑假、假日也照常提醒（有輔導課）", true],
     ["alert", "beep", "警示音", "", true],
     ["alert", "countdown", "最後 100 公尺倒數嘟聲", "從 100 公尺開始嘟、嘟（和語音一起），越靠近越快，通過就停", true, "beep"],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
@@ -65,6 +70,7 @@
   const el = {
     gps: $(".hud-gps"),
     clock: $(".hud-clock"),
+    alt: $(".hud-alt"),
     mode: $(".hud-mode"),
     speed: $(".hud-speed-num"),
     dist: $(".hud-dist-num"),
@@ -114,9 +120,25 @@
     limit: null,
     kind: "camera", // camera 測速照相 / section 區間測速 / tech 科技執法 / mobile 移動式 / mine 自建
     road: null, // 要講出來的道路類型：freeway / expressway / road（平面），null 不講
+    school: false, // 目前這個點在學區、而且是上下學時段
     alerted: new Set(), // 這個測速點已經提醒過的距離
     tripStart: Date.now(),
   };
+  // 這趟的統計（回顧卡用，trip.js）：只算 GPS 行車
+  let trip = null;
+  const newTrip = () => ({ start: Date.now(), end: 0, dist: 0, max: null, cams: 0, over: 0, secOver: 0, last: null });
+  function trackTrip(pos, kmh) {
+    if (!trip) return;
+    const c = pos.coords;
+    if (c.accuracy > 50) return;
+    if (kmh != null && kmh < 250 && (trip.max == null || kmh > trip.max)) trip.max = kmh;
+    if (!trip.last) { trip.last = pos; return; }
+    const d = haversine(trip.last.coords, c);
+    const dt = (pos.timestamp - trip.last.timestamp) / 1000;
+    if (d < 10) return; // 停著時 GPS 飄移不算
+    if (!(dt > 0 && d / dt > 70)) trip.dist += d; // 跳點不算
+    trip.last = pos;
+  }
 
   function levelOf(d) {
     if (d == null) return 0;
@@ -155,13 +177,15 @@
       if (d == null) setHTML(el.dist, "--");
       else if (d >= 1000) setHTML(el.dist, `${(d / 1000).toFixed(1)}<small>km</small>`);
       else setHTML(el.dist, `${Math.max(0, Math.round(d / 10) * 10)}<small>m</small>`);
-      setText(el.distLabel, d == null ? (state.mode === "gps" ? distHint() : "下一個測速點") : (state.road ? ROAD_LABEL[state.road] + "・" : "") + (KIND_LABEL[state.kind] || "測速點"));
+      setText(el.distLabel, d == null ? (state.mode === "gps" ? distHint() : "下一個測速點") : (state.school ? "學區・" : "") + (state.road ? ROAD_LABEL[state.road] + "・" : "") + (KIND_LABEL[state.kind] || "測速點"));
     }
     if (settings.showClock) {
       const now = new Date();
       setText(el.clock, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
     }
     if (settings.showCompass) renderCompass();
+    if (settings.showAlt) renderAlt();
+    renderSection();
     document.body.classList.toggle("is-locked", isLocked());
     syncCountdown();
   }
@@ -216,6 +240,17 @@
     setText(el.heading, headingText(h));
   }
 
+  // 海拔：GPS 給的高度（iPhone 大多有；Android 看機型）；高度誤差大於 30 公尺就取到 10 公尺，前面加「約」
+  function renderAlt() {
+    const c = state.mode === "gps" && lastFix ? lastFix.coords : null;
+    const ok = c && Number.isFinite(c.altitude) && Date.now() - lastFix.timestamp < 60000;
+    el.alt.hidden = !ok;
+    if (!ok) return;
+    const rough = !(c.altitudeAccuracy <= 30);
+    const m = rough ? Math.round(c.altitude / 10) * 10 : Math.round(c.altitude);
+    setText(el.alt, `海拔 ${rough ? "約 " : ""}${m} m`);
+  }
+
   function distHint() {
     if (!Data.count()) return "還沒有測速資料";
     if (!lastFix) return "等待 GPS 定位";
@@ -239,18 +274,95 @@
 
   // 貓頭鷹模式：500 公尺叫聲（慢）→ 300 公尺叫聲（快，越來越近的感覺）→ 100 公尺才用語音說距離
   // 科技執法也是同樣三段
+  // 學區（上下學時段）：這個點第一次提醒時多講一句「學校附近，注意學童」；叫聲模式等叫聲結束再講
   function alertAt(meters) {
     if (settings.vibrate && navigator.vibrate) navigator.vibrate(meters <= 100 ? [200, 100, 200] : 200);
+    const school = state.school && settings.voice && !state.alerted.has("school");
+    if (school) state.alerted.add("school");
     const owl = OWL_SOUNDS[settings.alertSound];
-    if (owl && meters >= 500) return playOwl("slow");
-    if (owl && meters >= 300) return playOwl("fast");
+    const pattern = owl && (meters >= 500 ? "slow" : meters >= 300 ? "fast" : null);
+    if (pattern) {
+      playOwl(pattern);
+      if (school) setTimeout(() => { if (state.mode && !state.paused) speak(phrase("school")); }, (owl[pattern].at(-1)[0] + 1.2) * 1000);
+      return;
+    }
     if (settings.beep) beep(meters <= 100 ? 2 : 1);
     if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind, road: state.road }));
+    if (school) speak(phrase("school"), { queue: true });
+  }
+
+  // 上下學時段：週一到週五 07:00–08:15、12:00–12:40、15:50–17:30（寒暑假、國定假日不排除：有輔導課，假日也太多種）
+  const SCHOOL_TIMES = [[7 * 60, 8 * 60 + 15], [12 * 60, 12 * 60 + 40], [15 * 60 + 50, 17 * 60 + 30]];
+  function schoolTime(now = new Date()) {
+    const day = now.getDay();
+    if (day === 0 || day === 6) return false;
+    const m = now.getHours() * 60 + now.getMinutes();
+    return SCHOOL_TIMES.some(([a, b]) => m >= a && m < b);
   }
 
   // 通過測速點：有提醒過、而且曾經靠近到 80 公尺內，才算真的通過（避免方向誤判時亂報）
-  function announcePassed(kind) {
-    if (settings.voice && settings.passVoice) speak(phrase("passed", { kind }), { queue: true });
+  function announcePassed(kind, cam) {
+    if (kind === "section" && cam && cam.len && settings.showSection) startSection(cam);
+    if (settings.voice && settings.passVoice) speak(phrase("passed", { kind, len: kind === "section" && sec ? sec.len : null, limit: sec ? sec.limit : null }), { queue: true });
+  }
+
+  // ---------------- 區間平均速度 ----------------
+  // 通過區間測速點（當作起點）後開始算：沿著 GPS 軌跡累計距離 ÷ 經過時間 = 平均速度；全長從地址里程算（data.js sectionLen）
+  // 平均超過速限：算出剩下的路開多少以內，整段平均就不會超速，每 30 秒提醒一次
+  // 開完全長再多 150 公尺就結束，講出這段的平均速度；超過 30 分鐘還沒開完（停下來、走別條路）就默默結束
+  const secEl = { box: $(".hud-sec"), avg: $(".hud-sec-avg"), lim: $(".hud-sec-lim"), left: $(".hud-sec-left"), tip: $(".hud-sec-tip") };
+  let sec = null; // { limit, len, t0, dist, last, overAt, avg, need }
+  function startSection(cam) {
+    const here = lastFix && lastFix.coords;
+    const d0 = here ? Math.min(150, distM(cam.lat, cam.lng, here.latitude, here.longitude)) : 0;
+    const v = (state.speed || 0) / 3.6;
+    sec = { limit: cam.limit, len: cam.len, t0: Date.now() - (v > 2 ? (d0 / v) * 1000 : 0), dist: d0, last: here || null, overAt: 0, avg: null, need: null };
+  }
+  function trackSection(pos) {
+    if (!sec) return;
+    const c = pos.coords;
+    if (sec.last && !(c.accuracy > 50)) {
+      const d = haversine(sec.last, c);
+      const dt = (pos.timestamp - (sec.lastAt || pos.timestamp)) / 1000;
+      if (d >= 5) {
+        if (!(dt > 0 && d / dt > 70)) sec.dist += d; // 一秒跳 70 公尺以上是 GPS 跳點
+        sec.last = c;
+        sec.lastAt = pos.timestamp;
+      }
+    } else if (!sec.last) { sec.last = c; sec.lastAt = pos.timestamp; }
+    const sSec = (Date.now() - sec.t0) / 1000;
+    sec.avg = sSec >= 10 && sec.dist >= 100 ? (sec.dist / sSec) * 3.6 : null;
+    const left = sec.len - sec.dist;
+    if (left < -150 || sSec > 1800) {
+      const avg = sec.avg;
+      if (trip && sSec <= 1800 && avg != null && sec.limit != null && avg > sec.limit) trip.secOver++;
+      sec = null;
+      if (avg != null && sSec <= 1800 && settings.voice && settings.passVoice) speak(phrase("secEnd", { avg: Math.round(avg) }), { queue: true });
+      return;
+    }
+    sec.need = null;
+    if (sec.avg == null || sec.limit == null || sec.avg <= sec.limit || left < 100) return;
+    // 整段要花的最少時間（剛好開速限）－ 已經花的時間 ＝ 剩下的路還有多少時間
+    const leftSec = sec.len / (sec.limit / 3.6) - sSec;
+    const need = leftSec > 0 ? (left / leftSec) * 3.6 : 0;
+    sec.need = need >= 15 ? Math.floor(need) : 0; // 0：怎麼開都會超速
+    const now = Date.now();
+    if (settings.voice && now - sec.overAt >= 30000 && !(sec.need === 0 && sec.lostSaid)) {
+      sec.overAt = now;
+      if (sec.need === 0) sec.lostSaid = true; // 「已經超過速限」講一次就好，再講也改變不了
+      speak(phrase("secOver", { avg: Math.round(sec.avg), v: sec.need }), { queue: true });
+    }
+  }
+  function renderSection() {
+    const on = !!sec && settings.showSection && !!state.mode;
+    secEl.box.hidden = !on;
+    if (!on) return;
+    setText(secEl.avg, sec.avg == null ? "--" : String(Math.round(sec.avg)));
+    setText(secEl.lim, sec.limit == null ? "" : `限 ${sec.limit}`);
+    const left = Math.max(0, sec.len - sec.dist);
+    setText(secEl.left, `剩 ${left >= 1000 ? (left / 1000).toFixed(1) + " km" : Math.round(left / 10) * 10 + " m"}`);
+    setText(secEl.tip, sec.need == null ? "" : sec.need ? `接下來 ${sec.need} 以下就安全` : "平均已超過速限");
+    secEl.box.classList.toggle("is-over", sec.avg != null && sec.limit != null && sec.avg > sec.limit);
   }
 
   // 接近測速點時超速：開始超速時播報，持續超速每 15 秒再提醒
@@ -263,6 +375,7 @@
     if (level === 0 || speed == null || limit == null) { overState.active = false; overState.lastAt = 0; return; }
     if (!overState.active && speed > limit) {
       overState.active = true;
+      if (trip) trip.over++;
     } else if (overState.active && speed <= limit - 2) {
       overState.active = false;
     }
@@ -429,7 +542,11 @@
       marked: () => "已標記",
       again: ({ n }) => `已再次確認，第 ${n} 次`,
       undone: () => "已取消",
-      passed: ({ kind }) => (kind === "section" ? "已進入區間測速，請保持速限" : kind === "tech" ? "已通過路口" : `已通過${ZH_KIND[kind]}`),
+      passed: ({ kind, len, limit }) => (kind === "section" ? (len ? `已進入區間測速，全長 ${(len / 1000).toFixed(1)} 公里${limit ? `，速限 ${limit}` : ""}` : "已進入區間測速，請保持速限") : kind === "tech" ? "已通過路口" : `已通過${ZH_KIND[kind]}`),
+      secOver: ({ avg, v }) => (v ? `區間平均 ${avg} 公里，接下來開 ${v} 以下就安全` : `區間平均 ${avg} 公里，已經超過速限`),
+      secEnd: ({ avg }) => `區間測速結束，平均 ${avg} 公里`,
+      school: () => "學校附近，注意學童",
+      hot: ({ type }) => `前方事故熱點${type ? `，多為${type}` : ""}，請小心`,
       paused: () => "已經停車五分鐘，夜梟暫停定位",
     },
     en: {
@@ -439,7 +556,11 @@
       marked: () => "Marked.",
       again: ({ n }) => `Confirmed again. ${n} times.`,
       undone: () => "Cancelled.",
-      passed: ({ kind }) => (kind === "section" ? "Entering average speed zone. Keep to the limit." : `${EN_KIND[kind]} passed.`),
+      passed: ({ kind, len }) => (kind === "section" ? (len ? `Entering average speed zone, ${(len / 1000).toFixed(1)} kilometers.` : "Entering average speed zone. Keep to the limit.") : `${EN_KIND[kind]} passed.`),
+      secOver: ({ avg, v }) => (v ? `Section average ${avg}. Keep under ${v} from here.` : `Section average ${avg}. Over the limit.`),
+      secEnd: ({ avg }) => `Average speed zone ended. Average ${avg}.`,
+      school: () => "School zone. Watch for children.",
+      hot: () => "Accident hotspot ahead. Drive carefully.",
       paused: () => "Parked for five minutes. Night Owl paused.",
     },
   };
@@ -504,6 +625,7 @@
     state.limit = LIMITS[Math.floor(Math.random() * LIMITS.length)];
     state.kind = Math.random() < 0.15 ? "section" : "camera";
     state.road = state.limit >= 90 ? "expressway" : null; // 示範道路類型播報
+    state.school = settings.schoolAlert && state.limit <= 60 && Math.random() < 0.3; // 示範學區提醒（不管時段）
     state.alerted.clear();
     // 有時候會開快一點，看超速效果
     sim.target = state.limit + (Math.random() < 0.35 ? 8 + Math.random() * 10 : -12 + Math.random() * 10);
@@ -537,14 +659,19 @@
     }, 250);
   }
   // 結束行車（GPS、模擬都一樣）：停掉定位、語音、螢幕常亮、導引，回到開始畫面；開始畫面右上可以再關閉夜梟
-  function stopDrive() {
+  function stopDrive(review = true) {
+    const done = trip;
+    trip = null;
+    if (done && review) { done.end = Date.now(); delete done.last; window.NightOwlTrip?.show(done); }
     clearInterval(demoTimer);
     demoTimer = null;
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     window.NightOwlPark?.close();
-    Object.assign(state, { mode: null, paused: false, speed: null, distance: null, limit: null, kind: "camera", road: null });
+    document.body.classList.remove("mirror");
+    sec = null;
+    Object.assign(state, { mode: null, paused: false, speed: null, distance: null, limit: null, kind: "camera", road: null, school: false });
     state.alerted.clear();
     simHeading = null;
     motion.heading = null;
@@ -558,7 +685,20 @@
     el.paused.hidden = true;
     el.start.hidden = false;
   }
-  $(".hud-stop").addEventListener("click", stopDrive);
+  $(".hud-stop").addEventListener("click", () => stopDrive());
+
+  // ---------------- 抬頭顯示（HUD） ----------------
+  // 切換：右上按鈕；離開：點兩下畫面（開車時誤觸一下不會跳出）；結束行車也一併離開
+  function setMirror(on) {
+    document.body.classList.toggle("mirror", on); // 說明文字在畫面下方（.hud-mirror-hint），6 秒後淡出
+  }
+  $(".hud-mirror").addEventListener("click", (e) => { e.stopPropagation(); setMirror(true); });
+  let mirrorTap = 0;
+  hud.addEventListener("click", () => {
+    if (!document.body.classList.contains("mirror")) return;
+    const now = Date.now();
+    if (now - mirrorTap < 450) { setMirror(false); mirrorTap = 0; } else mirrorTap = now;
+  });
 
   // ---------------- 幾何 ----------------
   const rad = (x) => (x * Math.PI) / 180;
@@ -675,6 +815,8 @@
     state.speed = kmh == null ? null : kmh < 3 ? 0 : kmh;
     updateHeading(c, kmh);
     trackStill(state.speed);
+    trackSection(pos);
+    trackTrip(pos, state.speed);
     retarget();
   }
 
@@ -684,7 +826,10 @@
     const t = findTarget(c.latitude, c.longitude, motion.heading);
     if (passing && (!t || t.cam.id !== passing.id)) {
       const mem = alertMemory.get(passing.id);
-      if (passing.minD <= 80 && mem && mem.set.size) announcePassed(passing.kind);
+      if (passing.minD <= 80 && mem && mem.set.size) {
+        if (trip) trip.cams++;
+        announcePassed(passing.kind, passing.cam);
+      }
       passing = null;
     }
     if (t) {
@@ -698,9 +843,10 @@
       state.distAt = Date.now();
       state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : t.cam.flags & 4 ? "tech" : "camera");
       state.limit = state.kind === "tech" ? null : t.cam.limit; // 科技執法不測速，不做超速提醒
+      state.school = !!(t.cam.flags & 16) && settings.schoolAlert && schoolTime();
       // 第一次鎖定這個點時決定要不要講道路類型，之後不變（避免減速時說法前後不一）
       if (!passing || passing.id !== targetId) state.road = roadToSay(t.cam);
-      if (!passing) passing = { id: targetId, kind: state.kind, minD: t.d };
+      if (!passing) passing = { id: targetId, kind: state.kind, minD: t.d, cam: t.cam };
       passing.minD = Math.min(passing.minD, t.d);
       checkAlerts();
     } else {
@@ -708,11 +854,42 @@
       state.distance = null;
       state.limit = null;
       state.road = null;
+      state.school = false;
     }
+    checkHot(c.latitude, c.longitude, motion.heading);
     // 10 分鐘沒再遇到的測速點，下次經過可以再提醒
     const now = Date.now();
     for (const [id, v] of alertMemory) if (now - v.at > 600000) alertMemory.delete(id);
     render();
+  }
+
+  // ---------------- 事故熱點 ----------------
+  // 前方 300 公尺內（方向 ±30°）有熱點、車速 20 km/h 以上、附近 500 公尺沒有要提醒的測速點（不搶話）→ 講一次
+  // 同一個熱點（和旁邊 300 公尺內的熱點）30 分鐘內不再講
+  const HOT_AHEAD = 300;
+  const HOT_AGAIN_MS = 30 * 60000;
+  const hotMemory = new Map(); // 熱點 id → 提醒時間
+  function checkHot(lat, lng, heading) {
+    if (!settings.hotAlert || heading == null || !(state.speed >= 20) || !Data.hotCount()) return;
+    if (state.distance != null && state.distance <= 500) return;
+    const now = Date.now();
+    for (const [id, at] of hotMemory) if (now - at > HOT_AGAIN_MS) hotMemory.delete(id);
+    let best = null;
+    for (const h of Data.nearHot(lat, lng, HOT_AHEAD + 100)) {
+      if (hotMemory.has(h.id)) continue;
+      const d = distM(lat, lng, h.lat, h.lng);
+      if (d > HOT_AHEAD || d < 40) continue;
+      if (angDiff(bearing(lat, lng, h.lat, h.lng), heading) > 30) continue;
+      if (!best || d < best.d) best = { h, d };
+    }
+    if (!best) return;
+    for (const h of Data.nearHot(best.h.lat, best.h.lng, 300)) {
+      if (distM(best.h.lat, best.h.lng, h.lat, h.lng) <= 300) hotMemory.set(h.id, now);
+    }
+    const { n, type } = best.h;
+    if (settings.voice) speak(phrase("hot", { type }), { queue: true });
+    else if (settings.beep) beep(1);
+    toast(`前方事故熱點：一年 ${n} 件${type ? `，多為${type}` : ""}`, 6000);
   }
 
   function startGps() {
@@ -753,6 +930,7 @@
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     state.paused = true;
+    sec = null;
     state.speed = null;
     state.distance = null;
     state.limit = null;
@@ -1052,7 +1230,7 @@
   // 關閉夜梟：先停掉定位、語音、螢幕常亮、導引，再試著關掉視窗
   // 大部分手機瀏覽器（含加到主畫面的 App）不讓網頁自己關掉，關不掉就顯示「已關閉」畫面，請使用者從多工畫面滑掉
   function quitApp() {
-    stopDrive();
+    stopDrive(false);
     window.close();
     setTimeout(() => {
       document.querySelectorAll(".sheet:not([hidden])").forEach((n) => (n.hidden = true));
@@ -1120,8 +1298,15 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-14.1";
+  const APP_VERSION = "2026-12-14.2";
   const WHATS_NEW = [
+    "區間平均速度：通過區間測速後，大字顯示目前平均速度和剩下多遠；平均超速時告訴你「接下來開多少以下就安全」，開完說出這段平均（查得到全長的區間才有）",
+    "每趟回顧卡：按「結束」後顯示距離、時間、最高速、經過幾個測速點、超速次數和守法分數，可以存成圖片分享；設定頁最下面「上一趟回顧」可以再看",
+    "事故熱點提醒：前方 300 公尺是一年 30 件以上事故的路口或路段時，語音提醒一次（內政部 A1、A2 事故資料，全台約 1800 處）；地圖上用淡紅色圓圈標出",
+    "學區提醒：上下學時段（週一到週五 07:00–08:15、12:00–12:40、15:50–17:30）經過學校附近的測速點，多提醒一句「學校附近，注意學童」（設定 → 提醒可關）",
+    "停車計時：記住位置後可以設 30 分～3 小時，到期前 10 分鐘和到期時語音提醒；也能加到手機行事曆，關掉夜梟也會提醒",
+    "抬頭顯示（HUD）：行車畫面右上的按鈕，畫面左右鏡像、只留大字車速和測速提醒，手機平放在儀表板上反射到擋風玻璃；點兩下離開",
+    "海拔高度：行車畫面上方顯示 GPS 海拔（例：海拔 742 m）",
     "回到記住的位置：確認頁加「Google 地圖」「Apple 地圖」按鈕，要沿路路線時交給它們導航（有下載離線地圖，沒網路也能用）",
     "羅盤放大、字加粗，平時也不再調暗",
     "修正測速點提早消失：已提醒的點要真的開過才算通過；臺中崇德路與文心路口科技執法的座標改到正確路口（官方資料偏了約 250 公尺）",
@@ -1177,6 +1362,7 @@
     if (state.mode) return;
     state.mode = mode;
     state.tripStart = Date.now();
+    trip = mode === "gps" ? newTrip() : null;
     setText(el.mode, state.mode === "demo" ? "模擬行車" : "");
     syncWakeLock();
     if (state.mode === "demo") startDemo();

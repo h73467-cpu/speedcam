@@ -1,6 +1,6 @@
 {
- "version": "f309f0cc0c74",
- "built": "2026-12-13 15:54",
+ "version": "37cd7da0513f",
+ "built": "2026-12-14 09:08",
  "diffAt": "2026-12-13 15:54",
  "source": {
   "name": "警政署 測速執法設置點",
@@ -15,107 +15,107 @@
   },
   "keelung": {
    "name": "基隆市",
-   "hash": "b22b381b0622",
+   "hash": "73160bac47a2",
    "count": 119
   },
   "taipei": {
    "name": "臺北市",
-   "hash": "7697e806593f",
+   "hash": "5b27f6dcb102",
    "count": 174
   },
   "newtaipei": {
    "name": "新北市",
-   "hash": "96d6271dd6e1",
+   "hash": "0e4263d8eba5",
    "count": 194
   },
   "taoyuan": {
    "name": "桃園市",
-   "hash": "a15dcfae8e3d",
+   "hash": "24b7b188d814",
    "count": 267
   },
   "hsinchu-city": {
    "name": "新竹市",
-   "hash": "6d5ab25d7835",
+   "hash": "1d32de2b0d6e",
    "count": 101
   },
   "hsinchu": {
    "name": "新竹縣",
-   "hash": "e7acef15d6a5",
+   "hash": "5e73e3993436",
    "count": 81
   },
   "miaoli": {
    "name": "苗栗縣",
-   "hash": "98c8a405c1c6",
+   "hash": "c423651de68a",
    "count": 88
   },
   "taichung": {
    "name": "臺中市",
-   "hash": "2f3db197bb0e",
+   "hash": "44ba936912ba",
    "count": 262
   },
   "changhua": {
    "name": "彰化縣",
-   "hash": "51aaae414f61",
+   "hash": "f81bc72e0a74",
    "count": 104
   },
   "nantou": {
    "name": "南投縣",
-   "hash": "35a1c133a8d8",
+   "hash": "a730728bb517",
    "count": 29
   },
   "yunlin": {
    "name": "雲林縣",
-   "hash": "6b0932ac37f2",
+   "hash": "ba9ad265da41",
    "count": 104
   },
   "chiayi-city": {
    "name": "嘉義市",
-   "hash": "d6e3395749a6",
+   "hash": "5e733904c5e7",
    "count": 13
   },
   "chiayi": {
    "name": "嘉義縣",
-   "hash": "eeb2fa9c6066",
+   "hash": "cf4a589b0d00",
    "count": 27
   },
   "tainan": {
    "name": "臺南市",
-   "hash": "fce3e7bed04e",
+   "hash": "c51f21dc0124",
    "count": 200
   },
   "kaohsiung": {
    "name": "高雄市",
-   "hash": "b8e30eba7ef2",
+   "hash": "783d5266e90b",
    "count": 329
   },
   "pingtung": {
    "name": "屏東縣",
-   "hash": "66223d7dfa26",
+   "hash": "b6a3b9c3908c",
    "count": 105
   },
   "yilan": {
    "name": "宜蘭縣",
-   "hash": "5e87303c19c5",
+   "hash": "3550b02e5863",
    "count": 76
   },
   "hualien": {
    "name": "花蓮縣",
-   "hash": "6613344ace55",
+   "hash": "965735831931",
    "count": 37
   },
   "taitung": {
    "name": "臺東縣",
-   "hash": "8de8e7363762",
+   "hash": "20394657d095",
    "count": 36
   },
   "penghu": {
    "name": "澎湖縣",
-   "hash": "2a423062d2de",
+   "hash": "589ff35229c2",
    "count": 36
   },
   "kinmen": {
    "name": "金門縣",
-   "hash": "cee36ebcd2bf",
+   "hash": "85443e13fb21",
    "count": 42
   }
  },
@@ -577,5 +577,10 @@
    "fetched": "2026-12-13"
   }
  ],
- "skipped": 0
+ "skipped": 0,
+ "hotspots": {
+  "hash": "895858fb0a40",
+  "count": 1831,
+  "source": "內政部警政署 傷亡道路交通事故資料（A1、A2）"
+ }
 }

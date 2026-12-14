@@ -12,7 +12,7 @@
 
 每筆：[lat, lng, limit, dir, flags, addr, note]
   dir   ：被拍攝車輛的行進方位角（0=北 90=東 180=南 270=西），null = 雙向或看不出方向
-  flags ：1 = 區間測速，2 = 兼闖紅燈，4 = 科技執法（不測速），8 = 縣市資料
+  flags ：1 = 區間測速，2 = 兼闖紅燈，4 = 科技執法（不測速），8 = 縣市資料，16 = 學區（離學校 150 公尺內）
   note  ：取締項目（縣市資料才有）
 
 用法：uv run scripts/build_data.py [--csv 本機檔案]
@@ -191,6 +191,7 @@ def main() -> int:
         groups[slug] = county.fix_coords(groups[slug])
     for slug in groups:  # 統一成 7 欄
         groups[slug] = [r + [""] if len(r) == 6 else r for r in groups[slug]]
+    mark_schools(groups)
     cache_body = json.dumps(new_cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     if not cache_path.exists() or cache_path.read_text(encoding="utf-8") != cache_body:
         cache_path.write_text(cache_body, encoding="utf-8")
@@ -227,6 +228,17 @@ def main() -> int:
     if status != old_sources:
         changed.add("sources")
 
+    # 事故熱點（scripts/hotspots.py 一年產生一次）：App 看 hash 決定要不要重新下載
+    hot_path = OUT / "hotspots.json"
+    hotspots = None
+    if hot_path.exists():
+        hb = hot_path.read_bytes()
+        hotspots = {"hash": hashlib.sha1(hb).hexdigest()[:12], "count": len(json.loads(hb)),
+                    "source": "內政部警政署 傷亡道路交通事故資料（A1、A2）"}
+    old_hot = json.loads((OUT / "index.json").read_text(encoding="utf-8")).get("hotspots") if (OUT / "index.json").exists() else None
+    if hotspots != old_hot:
+        changed.add("hotspots")
+
     if not changed and (OUT / "index.json").exists():
         print("資料沒有變動")
         return 0
@@ -252,17 +264,54 @@ def main() -> int:
         "sources": status,
         "skipped": skipped,
     }
+    if hotspots:
+        index["hotspots"] = hotspots
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     total = sum(f["count"] for f in files.values())
     print(f"共 {total} 筆，{len(files)} 個分檔，略過 {skipped} 筆；變動：{', '.join(sorted(changed))}")
     return 0
 
 
+SCHOOL_M = 150  # 離校地外框多近算學區
+
+
+def mark_schools(groups: dict[str, list]) -> None:
+    """離學校 150 公尺內的測速點加上 flags 16（學區）。學校清單 data/_schools.json 由 scripts/schools.py 產生；沒有檔案就不標。"""
+    path = OUT / "_schools.json"
+    if not path.exists():
+        return
+    import math
+    cell = 0.01
+    grid: dict[tuple[int, int], list] = {}
+    for b in json.loads(path.read_text(encoding="utf-8")):
+        for i in range(math.floor(b[0] / cell) - 1, math.floor(b[2] / cell) + 2):
+            for j in range(math.floor(b[1] / cell) - 1, math.floor(b[3] / cell) + 2):
+                grid.setdefault((i, j), []).append(b)
+    n = 0
+    for slug, rows in groups.items():
+        rows = groups[slug] = [list(r) for r in rows]  # 複製：不要改到縣市快取裡的同一筆
+        for r in rows:
+            lat, lng = r[0], r[1]
+            # 國道、快速道路、交流道、高架上沒有上下學的學童
+            if slug == "freeway" or re.search(r"國道|快速|高架|交流道|匝道|台6[1-8](?!\d)|臺6[1-8](?!\d)", r[5] or ""):
+                r[4] &= ~county.F_SCHOOL
+                continue
+            dlat = SCHOOL_M / 111000
+            dlng = SCHOOL_M / (111000 * math.cos(math.radians(lat)))
+            near = any(b[0] - dlat <= lat <= b[2] + dlat and b[1] - dlng <= lng <= b[3] + dlng
+                       for b in grid.get((math.floor(lat / cell), math.floor(lng / cell)), []))
+            r[4] = (r[4] | county.F_SCHOOL) if near else (r[4] & ~county.F_SCHOOL)
+            n += near
+    print(f"學區測速點 {n} 處")
+
+
 def diff_counts(old_cams: list, new_cams: list) -> tuple[int, int, int]:
-    """新增、移除、修改幾筆：緯度、經度、方向、種類相同算同一個點；同一個點的速限、地址、說明改了算「修改」"""
-    key = lambda c: (c[0], c[1], c[3], c[4])
-    before = {key(c): c for c in old_cams}
-    after = {key(c): c for c in new_cams}
+    """新增、移除、修改幾筆：緯度、經度、方向、種類相同算同一個點；同一個點的速限、地址、說明改了算「修改」
+    學區標記（flags 16）是夜梟自己算的，不算官方資料變動"""
+    plain = lambda c: [*c[:4], c[4] & ~county.F_SCHOOL, *c[5:]]
+    key = lambda c: (c[0], c[1], c[3], c[4] & ~county.F_SCHOOL)
+    before = {key(c): plain(c) for c in old_cams}
+    after = {key(c): plain(c) for c in new_cams}
     modified = sum(1 for k in before.keys() & after.keys() if before[k] != after[k])
     return len(after.keys() - before.keys()), len(before.keys() - after.keys()), modified
 

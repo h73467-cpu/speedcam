@@ -250,6 +250,7 @@ ${fmtLL(p)}`)}`;
     setText($(".spot-shoot"), s.photo ? "重拍" : "拍照");
     $(".spot-unphoto").hidden = !s.photo;
     $(".spot-make-cur").hidden = viewing !== "prev";
+    fillTimer();
     // 交給 Google／Apple 地圖導航（沿路路線、可用它們的離線地圖）；交通方式讓該 App 自己選
     const ll = `${s.lat.toFixed(6)},${s.lng.toFixed(6)}`;
     $(".spot-gmap").href = `https://www.google.com/maps/dir/?api=1&destination=${ll}`;
@@ -775,7 +776,7 @@ ${fmtLL(p)}`)}`;
   function hud() {
     mini();
     const cur = get("cur");
-    setText($(".hud-park-sub"), cur ? `已記住：${ago(cur.time)}` : "");
+    setText($(".hud-park-sub"), cur ? (cur.timerEnd ? timerSummary(cur) : `已記住：${ago(cur.time)}`) : "");
   }
   function refresh() {
     const cur = get("cur"), prev = get("prev");
@@ -783,7 +784,7 @@ ${fmtLL(p)}`)}`;
     setText($(".spot-sum-prev"), prev ? summary(prev) : "");
     $(".spot-row-prev").hidden = !prev;
     $$(".spot-open[data-which='cur']").forEach((b) => (b.hidden = !cur));
-    setText($(".start-back-sum"), cur ? summary(cur) : "");
+    setText($(".start-back-sum"), cur ? [summary(cur), timerSummary(cur)].filter(Boolean).join("・") : "");
     const last = App.lastPosition(); // 行車中有 GPS 就順便顯示
     if (last && (!here || (last.at || 0) > (here.at || 0))) showHere(last);
     if (!spotSheet.hidden) fillSpot();
@@ -802,8 +803,109 @@ ${fmtLL(p)}`)}`;
     if (!(await startCompass(true))) App.toast("這支手機的瀏覽器不提供指南針，請拿著手機走幾步");
   });
 
+  // ---------------- 停車計時 ----------------
+  // 目前這筆加上 timerEnd（到期時間，毫秒）；夜梟開著時：到期前 10 分鐘、到期各提醒一次（語音＋震動＋提示，有通知權限再跳通知）
+  // 網頁關掉就沒辦法提醒 → 提供「加到手機行事曆」（.ics，含到期前 10 分鐘、到期兩個鬧鐘）
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const clock = (ms) => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+  function leftText(ms) {
+    const m = Math.ceil(Math.abs(ms) / 60000);
+    const t = m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ""}` : `${m} 分鐘`;
+    return ms >= 0 ? `還剩 ${t}` : `已超過 ${t}`;
+  }
+  function timerSummary(s) {
+    if (!s || !s.timerEnd) return "";
+    return `停車到 ${clock(s.timerEnd)}（${leftText(s.timerEnd - Date.now())}）`;
+  }
+  function fillTimer() {
+    const s = get("cur");
+    const on = viewing === "cur" && s && s.timerEnd;
+    $(".spot-timer").hidden = viewing !== "cur";
+    const left = $(".spot-timer-left");
+    setText(left, on ? timerSummary(s) : "");
+    left.classList.toggle("is-over", !!(on && s.timerEnd < Date.now()));
+    $(".spot-timer-off").hidden = !on;
+    $(".spot-timer-extra").hidden = !on;
+  }
+  function setTimer(min) {
+    if (!get("cur")) return;
+    update("cur", { timerEnd: Date.now() + min * 60000, timerWarned: min <= 10, timerDone: false });
+    fillTimer();
+    refresh();
+    App.toast(`已設定停車計時：${clock(get("cur").timerEnd)} 到期`);
+    // 通知權限要在使用者按下的當下才能問
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  }
+  function notify(text) {
+    App.speak?.(text);
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+    App.toast(text, 10000);
+    if ("Notification" in window && Notification.permission === "granted" && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification("夜梟 停車計時", { body: text, tag: "nightowl-timer", icon: "icons/icon-192.png" })).catch(() => {});
+    }
+  }
+  function checkTimer() {
+    const s = get("cur");
+    if (!s || !s.timerEnd) return;
+    const left = s.timerEnd - Date.now();
+    if (left <= 0 && !s.timerDone) {
+      update("cur", { timerDone: true, timerWarned: true });
+      notify(left > -5 * 60000 ? "停車時間到了" : `停車時間已經超過 ${Math.round(-left / 60000)} 分鐘`);
+    } else if (left > 0 && left <= 10 * 60000 && !s.timerWarned) {
+      update("cur", { timerWarned: true });
+      notify(`停車時間剩 ${Math.ceil(left / 60000)} 分鐘`);
+    }
+  }
+  function calendarFile() {
+    const s = get("cur");
+    if (!s || !s.timerEnd) return null;
+    const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const where = `${s.lat.toFixed(6)},${s.lng.toFixed(6)}`;
+    const name = s.note ? `（${s.note}）` : "";
+    const ics = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NightOwl//TW", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+      `UID:${s.timerEnd}-${where}@nightowl`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(s.timerEnd)}`, `DTEND:${z(s.timerEnd + 15 * 60000)}`,
+      `SUMMARY:停車時間到${name}`, `DESCRIPTION:夜梟 停車計時\\nhttps://www.google.com/maps/search/?api=1&query=${where}`,
+      `GEO:${s.lat.toFixed(6)};${s.lng.toFixed(6)}`,
+      "BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY", "DESCRIPTION:停車時間剩 10 分鐘", "END:VALARM",
+      "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:停車時間到了", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR",
+    ].join("\r\n");
+    return new File([ics], "nightowl-parking.ics", { type: "text/calendar" });
+  }
+  async function addToCalendar() {
+    const f = calendarFile();
+    if (!f) return;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: "停車時間到" }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  $$(".spot-timer-btns [data-min]").forEach((b) => b.addEventListener("click", () => setTimer(Number(b.dataset.min))));
+  $(".spot-timer-off").addEventListener("click", () => {
+    update("cur", { timerEnd: null, timerWarned: false, timerDone: false });
+    fillTimer();
+    refresh();
+    App.toast("已取消停車計時");
+  });
+  $(".spot-timer-cal").addEventListener("click", addToCalendar);
+  $(".spotbar-timer").addEventListener("click", () => {
+    openSpot("cur");
+    setTimeout(() => $(".spot-timer").scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+  });
+
   refresh();
+  checkTimer();
   setInterval(() => { refresh(); draw(); }, 30000);
+  setInterval(() => { checkTimer(); if (!spotSheet.hidden) fillTimer(); }, 15000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkTimer(); });
 
   return { hud, get: () => get("cur"), close: () => { if (!guide.hidden) closeGuide(); } };
 })();

@@ -38,7 +38,11 @@
     <header class="hud-top">
       <span class="hud-gps" data-show="showGps"><i></i><b>GPS</b></span>
       <span class="hud-clock" data-show="showClock"></span>
+      <span class="hud-alt" data-show="showAlt" hidden></span>
       <span class="hud-mode"></span>
+      <button class="hud-gear hud-mirror" type="button" aria-label="抬頭顯示" data-show="showMirror">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6 18l3-11h6l3 11M12 4v3"/></svg>
+      </button>
       <button class="hud-gear hud-map" type="button" aria-label="地圖">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13m6-10.5v13"/></svg>
       </button>
@@ -58,6 +62,13 @@
     <section class="hud-speed" data-show="showSpeed">
       <output class="hud-speed-num">--</output>
       <span class="hud-speed-unit">km/h</span>
+    </section>
+
+    <section class="hud-sec" hidden aria-live="polite">
+      <span class="hud-sec-label">區間平均</span>
+      <b class="hud-sec-avg">--</b>
+      <span class="hud-sec-side"><span class="hud-sec-lim"></span><span class="hud-sec-left"></span></span>
+      <span class="hud-sec-tip"></span>
     </section>
 
     <section class="hud-next">
@@ -83,6 +94,8 @@
     </section>
 
     <button class="hud-park" type="button" data-show="showPark"><b class="pin-ico"></b><span class="hud-park-text">記住這裡<small class="hud-park-sub"></small></span></button>
+
+    <p class="hud-mirror-hint">抬頭顯示：手機平放在儀表板，頂端朝向自己；點兩下畫面離開</p>
 
     <section class="hud-mark" data-show="showMark">
       <button class="mark-btn" type="button" data-type="fixed"><span>＋ 標記</span></button>
@@ -128,6 +141,20 @@
       <p class="news-ver"></p>
       <ul class="news-list"></ul>
       <button type="button" class="start-primary news-ok">知道了</button>
+    </div>
+  </div>
+
+  <!-- 每趟回顧卡（trip.js） -->
+  <div id="trip" hidden>
+    <div class="start-card trip-card">
+      <h2>這趟行程</h2>
+      <p class="trip-when"></p>
+      <div class="trip-score"><b>--</b><small>守法分數</small></div>
+      <p class="trip-verdict"></p>
+      <div class="trip-grid"></div>
+      <button type="button" class="start-primary trip-share">存成圖片／分享</button>
+      <button type="button" class="trip-ok">關閉</button>
+      <p class="trip-note">行程資料只存在這支手機，不會上傳</p>
     </div>
   </div>
 
@@ -242,7 +269,7 @@
 
       <p class="set-note">黃嘴角鴞叫聲（台灣）：蔡明剛錄音，臺中市和平區，2018（<a href="https://xeno-canto.org/439754" target="_blank" rel="noopener">xeno-canto XC439754</a>），採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> 授權。夜梟剪輯出其中一聲並降噪、調整音量，剪輯後的音檔同樣以 CC BY-NC-SA 4.0 提供。</p>
       <p class="set-note">黃嘴角鴞叫聲（印度）：Mandar Bhagat 錄音，印度北阿坎德邦，2018（<a href="https://xeno-canto.org/417765" target="_blank" rel="noopener">xeno-canto XC417765</a>），採 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-SA 4.0</a> 授權。夜梟剪輯成短、長兩聲並調整音高與音量，剪輯後的音檔同樣以 CC BY-SA 4.0 提供。</p>
-      <p class="set-foot"><span class="set-version">夜梟 NightOwl</span> <button type="button" class="set-btn set-news">這次更新內容</button> <button type="button" class="set-btn set-tour">使用導覽</button></p>
+      <p class="set-foot"><span class="set-version">夜梟 NightOwl</span> <button type="button" class="set-btn set-news">這次更新內容</button> <button type="button" class="set-btn set-tour">使用導覽</button> <button type="button" class="set-btn set-trip">上一趟回顧</button></p>
       <footer class="app-footer"><p>© 2026 F.Y.M NightOwl Speed Camera Alert.</p><p>All rights reserved.</p><p>Concept, system architecture, workflow design, feature planning, and product design by F.Y.M.</p><p>Software implementation developed with AI-assisted programming using Claude.</p></footer>
     </div>
   </div>
@@ -312,6 +339,14 @@
         <span class="spot-ext-label">要沿路路線，用其他 App 導航</span>
         <span class="spot-ext-btns"><a class="set-btn spot-gmap" target="_blank" rel="noopener">Google 地圖</a><a class="set-btn spot-amap" target="_blank" rel="noopener" hidden>Apple 地圖</a></span>
         <small class="spot-ext-note">按下去會把目的地交給該 App；有在該 App 下載離線地圖，沒網路也能導航</small>
+      </div>
+      <div class="spot-timer">
+        <span class="spot-timer-label">停車計時<small class="spot-timer-left"></small></span>
+        <span class="spot-timer-btns">
+          <button type="button" class="set-btn" data-min="30">30 分</button><button type="button" class="set-btn" data-min="60">1 小時</button><button type="button" class="set-btn" data-min="120">2 小時</button><button type="button" class="set-btn" data-min="180">3 小時</button>
+          <button type="button" class="set-btn spot-timer-off" hidden>取消計時</button>
+        </span>
+        <span class="spot-timer-extra" hidden><button type="button" class="set-btn spot-timer-cal">加到手機行事曆</button><small>夜梟開著時，到期前 10 分鐘和到期時會語音提醒；關掉夜梟也要提醒，請加到行事曆</small></span>
       </div>
       <button type="button" class="set-btn spot-make-cur" hidden>設為目前位置</button>
       <p class="set-warn spot-warn" hidden></p>
@@ -414,7 +449,7 @@
   <input type="file" accept=".json,application/json" class="import-file" hidden>
   <input type="file" accept="image/*" capture="environment" class="spot-photo-file" hidden>
 
-  <div id="spotbar" hidden><span class="spotbar-text"></span><span class="spotbar-btns"><button type="button" class="spotbar-undo">復原</button><button type="button" class="spotbar-edit">備註／拍照</button></span></div>
+  <div id="spotbar" hidden><span class="spotbar-text"></span><span class="spotbar-btns"><button type="button" class="spotbar-undo">復原</button><button type="button" class="spotbar-timer">計時</button><button type="button" class="spotbar-edit">備註／拍照</button></span></div>
   <div id="photoview" hidden><img alt="位置照片"></div>
 
   <div id="update" hidden><span>夜梟有新版本</span><button type="button">立即更新</button></div>
@@ -427,5 +462,6 @@
   <script src="share.js"></script>
   <script src="parking.js"></script>
   <script src="tour.js"></script>
+  <script src="trip.js"></script>
 </body>
 </html>

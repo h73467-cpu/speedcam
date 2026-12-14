@@ -84,6 +84,29 @@ body.dim-idle #hud[data-level="0"] .hud-eyes { opacity: 0.32; }
 .hud-gps.is-bad i { background: var(--red); }
 .hud-gps b { font-weight: 500; }
 .hud-clock { font-variant-numeric: tabular-nums; }
+.hud-alt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-mirror-hint { display: none; }
+
+/* ---------- 抬頭顯示（HUD）：手機平放在儀表板，畫面反射到擋風玻璃 ----------
+ * 反射會上下顛倒（靠近玻璃的一邊在下面），手機頂端朝向自己放 → 等於轉 180° 再上下翻 = 左右鏡像，所以畫面只要左右翻
+ * 只留車速（特大）、下一個測速點距離、速限、區間平均；其他都藏起來，點兩下離開 */
+body.mirror #hud { transform: scaleX(-1); justify-content: center; gap: 2svh; }
+body.mirror .hud-top, body.mirror .hud-eyes, body.mirror .hud-park, body.mirror .hud-mark, body.mirror .hud-compass { display: none !important; }
+body.mirror .hud-speed { flex: 0 0 auto; }
+body.mirror .hud-speed-num { font-size: min(62vw, 42svh); font-weight: 600; }
+body.mirror .hud-speed-unit { font-size: calc(24px * var(--s)); }
+body.mirror .hud-dist-num { font-size: calc(min(16vw, 10svh) * var(--s)); }
+body.mirror .hud-dist-label { font-size: calc(20px * var(--s)); }
+body.mirror .hud-mirror-hint {
+  display: block; position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 12px);
+  margin: 0; padding: 0 20px; text-align: center; color: var(--muted); font-size: calc(14px * var(--s));
+  transform: scaleX(-1); /* 說明文字給還拿在手上的人看：翻回正的 */
+  animation: hint-out 6s forwards;
+}
+@keyframes hint-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  body.mirror #hud { display: flex; flex-direction: column; }
+}
 .hud-mode { margin-right: auto; }
 .hud-map, .hud-set { margin-right: 0 !important; }
 .hud-gear {
@@ -158,6 +181,26 @@ body.dim-idle #hud[data-level="0"] .hud-eyes { opacity: 0.32; }
   color: var(--green);
 }
 #hud.is-over .hud-speed-num, #hud.is-over .hud-speed-unit { color: var(--red); }
+
+/* ---------- 區間平均速度 ---------- */
+.hud-sec {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--amber-dim);
+  border-radius: 16px;
+  color: var(--amber);
+}
+.hud-sec-label { font-size: calc(16px * var(--s)); color: #ffd27a; writing-mode: horizontal-tb; }
+.hud-sec-avg { font-size: calc(min(14vw, 8svh) * var(--s)); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--green); }
+.hud-sec-side { display: flex; flex-direction: column; font-size: calc(17px * var(--s)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud-sec-tip { grid-column: 1 / -1; text-align: center; font-size: calc(17px * var(--s)); font-weight: 600; }
+.hud-sec-tip:empty { display: none; }
+.hud-sec.is-over { border-color: var(--red); }
+.hud-sec.is-over .hud-sec-avg, .hud-sec.is-over .hud-sec-tip { color: var(--red); }
+body.nav-split .hud-sec { padding: 4px 14px; }
 
 /* ---------- 距離＋速限 ---------- */
 .hud-next {
@@ -270,7 +313,8 @@ body.mark-two .mark-btn--mobile { display: block; }
   .hud-eyes { grid-column: 1; grid-row: 2; margin-top: 0; }
   .hud-speed { grid-column: 1; grid-row: 3; }
   .hud-speed-num { font-size: min(44vh, 24vw); }
-  .hud-next { grid-column: 2; grid-row: 2 / 4; margin: 0; align-self: center; }
+  .hud-next { grid-column: 2; grid-row: 3; margin: 0; align-self: center; }
+  .hud-sec { grid-column: 2; grid-row: 2; justify-self: center; }
   .hud-mark { grid-column: 2; grid-row: 4; height: 30vh; }
   .hud-park { grid-column: 1; grid-row: 4; align-self: end; margin-bottom: 0; }
   .eye { width: min(12vh, 9vw); }
@@ -289,6 +333,28 @@ body.mark-two .mark-btn--mobile { display: block; }
 }
 #closed { z-index: 90; }
 #news { z-index: 85; }
+#trip {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: safe center; overflow-y: auto;
+  padding: calc(var(--safe-t) + 24px) 24px calc(var(--safe-b) + 24px);
+  background: #000;
+}
+.trip-card .trip-when { margin-bottom: 18px; }
+.trip-score {
+  width: calc(150px * var(--s)); aspect-ratio: 1; margin: 0 auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 6px solid var(--green); border-radius: 50%; color: var(--green);
+}
+.trip-score b { font-size: calc(58px * var(--s)); font-weight: 700; line-height: 1; }
+.trip-score small { font-size: calc(14px * var(--s)); color: var(--muted); margin-top: 4px; }
+.trip-score.is-low { border-color: var(--red); color: var(--red); }
+.trip-card .trip-verdict { margin: 12px 0 18px; color: var(--text); font-size: calc(19px * var(--s)); font-weight: 600; }
+.trip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; margin-bottom: 14px; }
+.trip-grid div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.trip-grid small { color: var(--muted); font-size: calc(14px * var(--s)); }
+.trip-grid b { color: var(--amber); font-size: calc(30px * var(--s)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.trip-grid i { font-style: normal; font-size: 0.5em; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.trip-card .trip-note { margin: 14px 0 0; font-size: calc(13px * var(--s)); }
 /* 第一次使用導覽：蓋在開始畫面上面，內容可以捲動，按鈕固定在下面 */
 #tour {
   position: fixed; inset: 0; z-index: 88;
@@ -810,6 +876,16 @@ body.nav-full .park-speed { display: flex; }
 .spot-ext-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .spot-ext-btns a { text-decoration: none; }
 .spot-ext-btns a[hidden] { display: none; }
+.spot-timer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+.spot-timer[hidden] { display: none; }
+.spot-timer-label { font-size: calc(16px * var(--s)); color: var(--text); display: flex; flex-direction: column; gap: 4px; }
+.spot-timer-left { color: var(--amber); font-size: calc(20px * var(--s)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.spot-timer-left:empty { display: none; }
+.spot-timer-left.is-over { color: var(--red); }
+.spot-timer-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.spot-timer-extra { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.spot-timer-extra[hidden] { display: none; }
+.spot-timer-extra small { color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
 .spot-ext-note { color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
 
 /* 按完「記住這裡」的復原列 */
