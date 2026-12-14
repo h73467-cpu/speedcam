@@ -250,7 +250,13 @@ ${fmtLL(p)}`)}`;
     setText($(".spot-shoot"), s.photo ? "重拍" : "拍照");
     $(".spot-unphoto").hidden = !s.photo;
     $(".spot-make-cur").hidden = viewing !== "prev";
+    // 交給 Google／Apple 地圖導航（沿路路線、可用它們的離線地圖）；交通方式讓該 App 自己選
+    const ll = `${s.lat.toFixed(6)},${s.lng.toFixed(6)}`;
+    $(".spot-gmap").href = `https://www.google.com/maps/dir/?api=1&destination=${ll}`;
+    $(".spot-amap").href = `https://maps.apple.com/?daddr=${ll}`;
   }
+  // Apple 地圖只在 iPhone／iPad／Mac 顯示（其他裝置沒有 Apple 地圖 App）
+  $(".spot-amap").hidden = !(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent));
 
   // 照片：縮到長邊 1000 像素的 JPEG（約 100～200 KB），存得進手機的 localStorage
   async function shrink(file) {

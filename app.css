@@ -805,6 +805,12 @@ body.nav-full .park-speed { display: flex; }
   cursor: pointer;
 }
 .spot-make-cur[hidden] { display: none; }
+.spot-ext { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.spot-ext-label { font-size: calc(15px * var(--s)); color: var(--text); }
+.spot-ext-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.spot-ext-btns a { text-decoration: none; }
+.spot-ext-btns a[hidden] { display: none; }
+.spot-ext-note { color: var(--muted); font-size: calc(13px * var(--s)); line-height: 1.5; }
 
 /* 按完「記住這裡」的復原列 */
 #spotbar {
