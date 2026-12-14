@@ -113,7 +113,8 @@ def name_match(part: str, way_tags: dict) -> bool:
 
 
 def http_json(url: str, data: bytes | None = None, timeout: float = 150):
-    req = urllib.request.Request(url, data=data, headers={"User-Agent": "Mozilla/5.0 (nightowl-data-bot)"})
+    # Overpass 會拒絕假裝成瀏覽器的程式（2026-12-13 起回 HTTP 406），用單純的程式名稱
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "nightowl-geocode"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
 
