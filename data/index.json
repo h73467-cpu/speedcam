@@ -1,7 +1,7 @@
 {
- "version": "7eddbc395b4d",
- "built": "2026-12-17 09:37",
- "diffAt": "2026-12-14 09:20",
+ "version": "d72af4b91eba",
+ "built": "2026-12-18 07:51",
+ "diffAt": "2026-12-18 07:51",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
@@ -30,8 +30,8 @@
   },
   "taoyuan": {
    "name": "桃園市",
-   "hash": "24b7b188d814",
-   "count": 267
+   "hash": "fb552511f65d",
+   "count": 266
   },
   "hsinchu-city": {
    "name": "新竹市",
@@ -50,7 +50,7 @@
   },
   "taichung": {
    "name": "臺中市",
-   "hash": "9b76f6d9741e",
+   "hash": "6d18b0bda4a8",
    "count": 262
   },
   "changhua": {
@@ -136,8 +136,8 @@
    "fixed": 79,
    "section": 3,
    "tech": 37,
-   "added": 1,
-   "removed": 1,
+   "added": 0,
+   "removed": 0,
    "modified": 0
   },
   {
@@ -146,8 +146,8 @@
    "fixed": 97,
    "section": 2,
    "tech": 75,
-   "added": 1,
-   "removed": 1,
+   "added": 0,
+   "removed": 0,
    "modified": 0
   },
   {
@@ -163,12 +163,12 @@
   {
    "name": "桃園市",
    "slug": "taoyuan",
-   "fixed": 188,
+   "fixed": 187,
    "section": 3,
    "tech": 76,
-   "added": 0,
-   "removed": 0,
-   "modified": 0
+   "added": 1,
+   "removed": 2,
+   "modified": 4
   },
   {
    "name": "新竹市",
@@ -206,9 +206,9 @@
    "fixed": 190,
    "section": 3,
    "tech": 69,
-   "added": 18,
-   "removed": 18,
-   "modified": 0
+   "added": 0,
+   "removed": 0,
+   "modified": 1
   },
   {
    "name": "彰化縣",
@@ -276,8 +276,8 @@
    "fixed": 125,
    "section": 6,
    "tech": 198,
-   "added": 1,
-   "removed": 1,
+   "added": 0,
+   "removed": 0,
    "modified": 0
   },
   {
@@ -374,7 +374,7 @@
    "kind": "tech",
    "count": 79,
    "dataset": "135957",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "newtaipei-sec",
@@ -382,15 +382,15 @@
    "kind": "section",
    "count": 25,
    "dataset": "126156",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "taoyuan-tech",
    "county": "桃園市",
    "kind": "tech",
-   "count": 138,
+   "count": 137,
    "dataset": "178168",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "hsinchu-city-tech",
@@ -446,7 +446,7 @@
    "kind": "tech",
    "count": 57,
    "dataset": "172905",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "changhua-sec",
@@ -454,7 +454,7 @@
    "kind": "section",
    "count": 1,
    "dataset": "178161",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "nantou-sec",
@@ -462,7 +462,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "171261",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "chiayi-tech",
@@ -478,7 +478,7 @@
    "kind": "tech",
    "count": 64,
    "dataset": "139129",
-   "fetched": "2026-12-15"
+   "fetched": "2026-12-18"
   },
   {
    "key": "yunlin-tech",
@@ -486,7 +486,7 @@
    "kind": "tech",
    "count": 22,
    "dataset": "178357",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "kaohsiung-cross",
@@ -558,7 +558,7 @@
    "kind": "tech",
    "count": 9,
    "dataset": "178121",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "kinmen-sec",
@@ -566,7 +566,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "178120",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   },
   {
    "key": "freeway-red",
@@ -574,7 +574,7 @@
    "kind": "tech",
    "count": 10,
    "dataset": "100856",
-   "fetched": "2026-12-17"
+   "fetched": "2026-12-18"
   }
  ],
  "skipped": 0,
