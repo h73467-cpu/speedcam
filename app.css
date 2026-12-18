@@ -67,6 +67,7 @@ body.dim-idle #hud[data-level="0"] .hud-eyes { opacity: 0.32; }
 /* ---------- 上方狀態列 ---------- */
 .hud-top {
   width: 100%;
+  flex: none; /* 左邊資訊換成兩、三行時狀態列跟著變高，不被下面的車速擠扁 */
   display: flex;
   align-items: center;
   gap: 14px;
@@ -84,7 +85,15 @@ body.dim-idle #hud[data-level="0"] .hud-eyes { opacity: 0.32; }
 .hud-gps.is-bad i { background: var(--red); }
 .hud-gps b { font-weight: 500; }
 .hud-clock { font-variant-numeric: tabular-nums; }
-.hud-alt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-alt { font-variant-numeric: tabular-nums; }
+/* 左邊的 GPS／時鐘／海拔／模式放在同一區：空間不夠時自動換行成兩行，右邊的按鈕永遠不被擠出畫面
+ * （加了海拔後，手機直立時「設定」「結束」被推到畫面外；2026-12-18 使用者回報） */
+.hud-info {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: center;
+  column-gap: 14px; row-gap: 2px;
+  line-height: 1.25;
+}
 .hud-mirror-hint { display: none; }
 
 /* ---------- 抬頭顯示（HUD）：手機平放在儀表板，畫面反射到擋風玻璃 ----------
@@ -97,19 +106,27 @@ body.mirror .hud-speed-num { font-size: min(62vw, 42svh); font-weight: 600; }
 body.mirror .hud-speed-unit { font-size: calc(24px * var(--s)); }
 body.mirror .hud-dist-num { font-size: calc(min(16vw, 10svh) * var(--s)); }
 body.mirror .hud-dist-label { font-size: calc(20px * var(--s)); }
+/* 「點兩下畫面還原」：畫面上方的大字框，10 秒後淡出；鏡像中點一下會再出現 4 秒（.is-again）
+ * 原本是最下方的小灰字、6 秒就消失，很多人不知道怎麼離開（2026-12-18 使用者意見） */
 body.mirror .hud-mirror-hint {
-  display: block; position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 12px);
-  margin: 0; padding: 0 20px; text-align: center; color: var(--muted); font-size: calc(14px * var(--s));
-  transform: scaleX(-1); /* 說明文字給還拿在手上的人看：翻回正的 */
-  animation: hint-out 6s forwards;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  position: absolute; left: 50%; top: calc(var(--safe-t) + 16px); width: max-content; max-width: calc(100% - 32px);
+  margin: 0; padding: 12px 22px; border: 2px solid var(--amber); border-radius: 16px; background: rgba(0, 0, 0, 0.85);
+  text-align: center; pointer-events: none;
+  transform: translateX(-50%) scaleX(-1); /* 說明文字給還拿在手上的人看：翻回正的 */
+  animation: hint-out 10s forwards;
 }
-@keyframes hint-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+body.mirror .hud-mirror-hint b { font-size: calc(26px * var(--s)); font-weight: 700; color: var(--amber); }
+body.mirror .hud-mirror-hint small { font-size: calc(14px * var(--s)); color: var(--muted); }
+body.mirror .hud-mirror-hint.is-again { animation: hint-again 4s forwards; }
+@keyframes hint-out { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hint-again { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (orientation: landscape) and (max-height: 560px) {
   body.mirror #hud { display: flex; flex-direction: column; }
 }
-.hud-mode { margin-right: auto; }
-.hud-map, .hud-set { margin-right: 0 !important; }
+.hud-map, .hud-set, .hud-mirror { margin-right: 0 !important; }
 .hud-gear {
+  flex: none;
   width: 52px; height: 52px;
   display: grid; place-items: center;
   margin-right: -8px;
@@ -118,6 +135,13 @@ body.mirror .hud-mirror-hint {
   cursor: pointer;
 }
 .hud-gear svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* 窄手機直立：按鈕縮成 44px（仍是好按的大小），按鈕之間的空隙也縮小 */
+@media (max-width: 430px) {
+  .hud-top { gap: 4px; }
+  .hud-info { column-gap: 10px; margin-right: 6px; font-size: calc(14px * var(--s)); letter-spacing: 0.02em; }
+  .hud-gear { width: 44px; height: 44px; }
+  .hud-gear svg { width: 27px; height: 27px; }
+}
 
 /* ---------- 貓頭鷹眼睛：接近程度指示 ---------- */
 .hud-eyes {
@@ -759,12 +783,9 @@ body.nav-full #park { top: 0; left: 0; border: 0; padding-top: calc(var(--safe-t
 .park-head { display: flex; align-items: center; gap: 10px; }
 .park-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; }
 .park-turn { font-size: calc(22px * var(--s)); font-weight: 600; color: var(--text); }
-/* 距離：放在「你」和目的地兩點的中間（位置由 parking.js 算） */
-.park-dist {
-  position: absolute; left: 0; top: 0; z-index: 2;
-  padding: 2px 10px; border-radius: 10px; border: 1.5px solid var(--amber-mid); background: #000;
-  font-size: calc(26px * var(--s)); color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
-}
+/* 直線距離：導引區下方，大字 */
+.park-dist { flex: 1; min-width: 0; font-size: calc(18px * var(--s)); color: var(--text); white-space: nowrap; }
+.park-dist b { font-size: calc(28px * var(--s)); font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; margin-left: 4px; }
 .park-speed { display: none; flex: none; flex-direction: column; align-items: center; line-height: 1; padding: 4px 8px; border: 1px solid #1d2a40; border-radius: 10px; }
 .park-speed b { font-size: calc(26px * var(--s)); font-variant-numeric: tabular-nums; }
 .park-speed small { font-size: 11px; color: var(--muted); }
@@ -784,20 +805,6 @@ body.nav-full .park-speed { display: flex; }
 .park-cam[hidden] { display: none; }
 .park-cam.is-near { background: #5a1010; color: #fff; }
 .park-stage { position: relative; flex: 1; min-height: 120px; overflow: hidden; }
-/* 線：從「目前位置」畫到目的地，整條依角度旋轉 */
-.park-ray {
-  position: absolute; left: 0; top: 0;
-  width: 6px; border-radius: 3px;
-  background: linear-gradient(to top, rgba(255, 180, 58, 0.3), var(--amber));
-  transform-origin: 50% 100%;
-}
-/* 箭頭尖：像指南針的指針，永遠指向目的地 */
-.park-ray::before {
-  content: ""; position: absolute; left: 50%; top: 0;
-  transform: translate(-50%, -2px);
-  border-left: 15px solid transparent; border-right: 15px solid transparent;
-  border-bottom: 26px solid var(--amber);
-}
 .park-pin { position: absolute; left: 0; top: 0; width: 40px; height: 40px; pointer-events: none; }
 .park-pin svg { display: block; width: 100%; height: 100%; fill: var(--amber); filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
 .park-dest-name {
@@ -806,24 +813,14 @@ body.nav-full .park-speed { display: flex; }
   font-size: calc(15px * var(--s)); font-weight: 600; color: var(--text); line-height: 1.3;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
-.park-me { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.park-dot { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; background: #3aa0ff; border: 3px solid #fff; box-shadow: 0 0 10px rgba(58, 160, 255, 0.6); }
-/* 朝向的扇形：畫面上方＝你面向的方向；北方朝上（還不知道方向）時不畫 */
-.park-cone { position: absolute; left: -26px; top: -44px; width: 52px; height: 44px; background: radial-gradient(ellipse at 50% 100%, rgba(58, 160, 255, 0.55), rgba(58, 160, 255, 0) 75%); clip-path: polygon(50% 100%, 0 0, 100% 0); }
-#park.is-north .park-cone { display: none; }
-/* 沒有定位、已到附近：不畫線 */
-#park.is-idle .park-ray { display: none; }
+/* 沒有定位、已到附近：不畫圖釘，名稱放上方中間 */
 #park.is-idle .park-pin { display: none; }
-#park.is-idle .park-dist { display: none; }
-#park.is-idle .park-dest-name { transform: translate(-50%, 0) !important; left: 50%; top: 12px; max-width: 90%; font-size: calc(20px * var(--s)); }
-#park.is-idle .park-me { transform: none !important; left: 50%; top: 55%; }
-#park.is-idle .park-cone { display: none; }
-#park.is-here .park-dot { background: var(--amber); box-shadow: 0 0 18px var(--amber-glow); }
+#park.is-idle .park-dest-name { transform: translate(-50%, 0) !important; left: 50%; top: 4px; max-width: 90%; z-index: 2; }
 .park-foot { display: flex; flex-direction: column; gap: 4px; }
-/* 導引的羅盤：放在下方說明文字左邊，不放在導引區裡（才不會擋到斜的箭頭） */
-.park-foot-row { display: flex; align-items: center; gap: 12px; }
-.park-cmp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.park-cmp-dial { width: calc(80px * var(--s)); height: auto; overflow: visible; }
+/* 導引的羅盤：導引區正中間，大小由 parking.js 依導引區算（撐滿、留外圈給圖釘） */
+.park-foot-row { display: flex; align-items: baseline; gap: 12px; }
+.park-cmp { position: absolute; left: 0; top: 0; width: 120px; pointer-events: none; }
+.park-cmp-dial { display: block; width: 100%; height: auto; overflow: visible; }
 .park-cmp-dial .cmp-needle { fill: var(--amber); } /* 指針＝目的地（和圖釘同色），和測速畫面的綠色車頭指針區分 */
 .park-cmp-label { font-size: calc(15px * var(--s)); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .park-hint { color: var(--muted); font-size: calc(14px * var(--s)); line-height: 1.4; }

@@ -582,5 +582,10 @@
   "hash": "895858fb0a40",
   "count": 1831,
   "source": "內政部警政署 傷亡道路交通事故資料（A1、A2）"
+ },
+ "approaches": {
+  "hash": "f42c4a1cc520",
+  "count": 1342,
+  "targets": 1364
  }
 }

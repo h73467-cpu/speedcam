@@ -239,6 +239,19 @@ def main() -> int:
     if hotspots != old_hot:
         changed.add("hotspots")
 
+    # 進路（scripts/approaches.py 每週由雲端產生）：哪幾條路會開到科技執法路口、沒方向的測速點
+    ap_path = OUT / "approaches.json"
+    approaches = None
+    if ap_path.exists():
+        ab = ap_path.read_bytes()
+        # 同一個座標算一處（和 approaches.py 一樣）
+        targets = len({f"{r[0]},{r[1]}" for slug, rows in groups.items() if slug != "freeway"
+                       for r in rows if r[4] & 4 or r[3] is None})
+        approaches = {"hash": hashlib.sha1(ab).hexdigest()[:12], "count": len(json.loads(ab)), "targets": targets}
+    old_ap = json.loads((OUT / "index.json").read_text(encoding="utf-8")).get("approaches") if (OUT / "index.json").exists() else None
+    if approaches != old_ap:
+        changed.add("approaches")
+
     if not changed and (OUT / "index.json").exists():
         print("資料沒有變動")
         return 0
@@ -266,6 +279,8 @@ def main() -> int:
     }
     if hotspots:
         index["hotspots"] = hotspots
+    if approaches:
+        index["approaches"] = approaches
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     total = sum(f["count"] for f in files.values())
     print(f"共 {total} 筆，{len(files)} 個分檔，略過 {skipped} 筆；變動：{', '.join(sorted(changed))}")

@@ -20,7 +20,7 @@
     ["display", "showEyes", "貓頭鷹眼睛", "越接近測速點，眼睛睜得越大", true],
     ["display", "showClock", "時鐘", "", false],
     ["display", "showAlt", "海拔高度", "上方狀態列顯示 GPS 海拔（例：海拔 742 m），山區騎車、開車用；GPS 不提供高度時不顯示", true],
-    ["display", "showMirror", "抬頭顯示（HUD）按鈕", "夜間把手機平放在儀表板上，畫面左右鏡像、只留大字車速和測速提醒，反射到擋風玻璃上看；行車畫面右上的按鈕切換", true],
+    ["display", "showMirror", "抬頭顯示（HUD）按鈕", "夜間把手機平放在儀表板上，畫面左右鏡像、只留大字車速和測速提醒，反射到擋風玻璃上看；行車畫面右上的按鈕切換，點兩下畫面還原", true],
     ["display", "showGps", "GPS 狀態", "", true],
     ["display", "showMark", "標記按鈕", "", true],
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
@@ -29,14 +29,14 @@
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛調暗；車速、距離、羅盤保持清楚", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
-    ["alert", "voice", "語音播報", "例：前方 300 公尺，測速照相，速限 70", true],
+    ["alert", "voice", "語音播報", "500 公尺講完整一句（例：前方 500 公尺，測速照相，速限 70），300、150 公尺只說距離，100 公尺只有倒數嘟聲", true],
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
     ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
-    ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／100 公尺各提醒一次；市區太吵可以關掉", true],
+    ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／150 公尺提醒、100 公尺倒數嘟聲；市區太吵可以關掉", true],
     ["alert", "hotAlert", "事故熱點提醒", "前方 300 公尺是事故特別多的路口或路段（一年 30 件以上，內政部 A1、A2 傷亡事故資料）時語音提醒一次；國道不算", true],
     ["alert", "schoolAlert", "學區提醒", "上下學時段（週一到週五 07:00–08:15、12:00–12:40、15:50–17:30）接近學校附近的測速點時，多提醒一句「學校附近，注意學童」。寒暑假、假日也照常提醒（有輔導課）", true],
     ["alert", "beep", "警示音", "", true],
-    ["alert", "countdown", "最後 100 公尺倒數嘟聲", "從 100 公尺開始嘟、嘟（和語音一起），越靠近越快，通過就停", true, "beep"],
+    ["alert", "countdown", "最後 100 公尺倒數嘟聲", "100 公尺起只有嘟、嘟（不講話），越靠近越快，通過就停；關掉時 100 公尺嗶兩聲", true, "beep"],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
     ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
   ];
@@ -48,7 +48,7 @@
     const s = {
       textSize: "l", // 文字大小：m 標準 / l 大 / xl 特大
       voiceStyle: "normal", // 語音風格：normal 標準 / en 英文
-      alertSound: "owl", // 提醒聲音：owl 台灣錄音 / owl2 印度錄音（仿台灣叫法）：500、300 公尺叫聲＋100 公尺語音；voice 全部語音
+      alertSound: "owl", // 提醒聲音：owl 台灣錄音 / owl2 印度錄音（仿台灣叫法）：500 公尺先叫一聲再講話；voice 全部語音
     };
     for (const [, key, , , def] of SETTING_DEFS) s[key] = def;
     try {
@@ -110,7 +110,7 @@
   }
 
   // ---------------- 行車狀態 ----------------
-  const THRESHOLDS = [500, 300, 100]; // 科技執法也一樣三次：車速快時 150 公尺才講，語音還沒講完就到了
+  const THRESHOLDS = [500, 300, 150, 100]; // 科技執法也一樣；100 公尺只有倒數嘟聲（alertAt）
   const state = {
     mode: null, // "demo" | "gps"
     paused: false,
@@ -248,7 +248,7 @@
     if (!ok) return;
     const rough = !(c.altitudeAccuracy <= 30);
     const m = rough ? Math.round(c.altitude / 10) * 10 : Math.round(c.altitude);
-    setText(el.alt, `海拔 ${rough ? "約 " : ""}${m} m`);
+    setText(el.alt, `海拔${rough ? "\u00a0約" : ""} ${m}\u00a0m`); // 太窄時只會在數字前換行
   }
 
   function distHint() {
@@ -258,12 +258,24 @@
     return "前方 1 公里內沒有測速點";
   }
 
-  // 經過 500 / 300 / 100 公尺時各提醒一次
+  // 經過 500 / 300 / 150 / 100 公尺時各提醒一次
+  // 提早量：GPS 約 1 秒才回報一次（時速 100 一秒跑 28 公尺），等下一筆才發現跨過門檻就晚了
+  //   → 用車速推算「現在」的距離（最多推 2 秒），再多提早 0.6 秒（語音、聲音從觸發到出聲的時間）
+  //   原本只看 GPS 那一筆，100 公尺的提醒常常 70 公尺才響（2026-12-18 使用者實測）
+  // GPS 兩筆之間也每 0.25 秒推算一次（下面的 setInterval），不用等下一筆定位
+  const ALERT_LEAD_S = 0.6;
+  function aheadDist() {
+    const d = state.distance;
+    if (d == null || state.mode !== "gps" || !(state.speed > 0)) return d;
+    const sec = Math.min(2000, Math.max(0, Date.now() - state.distAt)) / 1000 + ALERT_LEAD_S;
+    return d - (state.speed / 3.6) * sec;
+  }
   function checkAlerts() {
     if (state.distance == null) return;
+    const d = aheadDist();
     const list = THRESHOLDS;
     for (const t of list) {
-      if (state.distance <= t && !state.alerted.has(t)) {
+      if (d <= t && !state.alerted.has(t)) {
         // 一次跳過好幾個門檻時，只提醒最近的那個
         list.filter((x) => x >= t).forEach((x) => state.alerted.add(x));
         alertAt(t);
@@ -271,24 +283,68 @@
       }
     }
   }
+  setInterval(() => {
+    if (state.mode === "gps" && !state.paused && state.distance != null && state.distance <= 600) {
+      checkAlerts();
+      syncCountdown();
+      checkPassedAhead();
+    }
+  }, 250);
+  // 推算已經開過測速點 10 公尺 → 不等下一筆 GPS 就算通過（時速 100 時 GPS 下一筆要開過 20～30 公尺才來）
+  function checkPassedAhead() {
+    if (!passing || passing.id !== targetId || passing.minD > 60 || !(state.speed >= 10)) return;
+    const sec = Math.min(2000, Math.max(0, Date.now() - state.distAt)) / 1000;
+    if (state.distance - (state.speed / 3.6) * sec > -10) return;
+    alertMemory.get(passing.id)?.set.add("passed");
+    retarget();
+  }
 
-  // 貓頭鷹模式：500 公尺叫聲（慢）→ 300 公尺叫聲（快，越來越近的感覺）→ 100 公尺才用語音說距離
-  // 科技執法也是同樣三段
-  // 學區（上下學時段）：這個點第一次提醒時多講一句「學校附近，注意學童」；叫聲模式等叫聲結束再講
+  // 提醒節奏（貓頭鷹、全部語音都一樣；2026-12-18 使用者意見）：
+  //   500 公尺：完整一句「前方 500 公尺，快速道路測速照相，速限 90」（貓頭鷹模式先叫一聲再講）
+  //   300、150 公尺：只說距離「300 公尺」「150 公尺」
+  //   100 公尺：不講話，只有倒數嘟聲（原本這時講完整一句要 3 秒多，車速快時講完就過了）
+  // 第一次提醒就已經在 300 公尺內（轉彎進來、測速點剛出現）→ 第一次照樣講完整一句，種類、速限才不會漏掉
+  // 科技執法也一樣
+  // 學區（上下學時段）：完整那句後面多講一句「學校附近，注意學童」
+  // 關掉語音時：貓頭鷹模式 500 慢叫、300 快叫、150 嗶一聲；全部語音模式每次嗶一聲；100 公尺都是倒數嘟聲
+  let fullTimer = 0;
   function alertAt(meters) {
     if (settings.vibrate && navigator.vibrate) navigator.vibrate(meters <= 100 ? [200, 100, 200] : 200);
-    const school = state.school && settings.voice && !state.alerted.has("school");
-    if (school) state.alerted.add("school");
+    clearTimeout(fullTimer); // 叫聲還沒叫完就到了下一個門檻：改在這次講完整一句
     const owl = OWL_SOUNDS[settings.alertSound];
-    const pattern = owl && (meters >= 500 ? "slow" : meters >= 300 ? "fast" : null);
-    if (pattern) {
-      playOwl(pattern);
-      if (school) setTimeout(() => { if (state.mode && !state.paused) speak(phrase("school")); }, (owl[pattern].at(-1)[0] + 1.2) * 1000);
+    const full = !state.alerted.has("full"); // 這個點還沒講過完整的一句
+    if (meters <= 100) {
+      if (full && settings.voice) sayFull(meters); // 一直到 100 公尺才第一次提醒：還是要講出是什麼、速限多少
+      if (settings.beep && !settings.countdown) beep(2);
       return;
     }
-    if (settings.beep) beep(meters <= 100 ? 2 : 1);
-    if (settings.voice) speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind, road: state.road }));
-    if (school) speak(phrase("school"), { queue: true });
+    if (!settings.voice) {
+      if (owl && meters >= 300) playOwl(meters >= 500 ? "slow" : "fast");
+      else if (settings.beep) beep(1);
+      return;
+    }
+    if (!full) {
+      if (settings.beep && !owl) beep(1);
+      speak(phrase("dist", { m: meters }));
+      return;
+    }
+    if (owl) {
+      const wait = playOwl("one");
+      const set = state.alerted;
+      fullTimer = setTimeout(() => { if (state.mode && !state.paused && state.alerted === set) sayFull(meters); }, wait * 1000);
+      return;
+    }
+    if (settings.beep) beep(1);
+    sayFull(meters);
+  }
+  function sayFull(meters) {
+    state.alerted.add("full");
+    speak(phrase("camera", { m: meters, limit: state.limit, kind: state.kind, road: state.road }));
+    const school = state.school && !state.alerted.has("school");
+    if (school) {
+      state.alerted.add("school");
+      speak(phrase("school"), { queue: true });
+    }
   }
 
   // 上下學時段：週一到週五 07:00–08:15、12:00–12:40、15:50–17:30（寒暑假、國定假日不排除：有輔導課，假日也太多種）
@@ -390,19 +446,21 @@
   // ---------------- 聲音 ----------------
   let audioCtx = null;
   // 黃嘴角鴞叫聲，兩種可選。patterns：[秒, 第幾個檔]
-  // slow＝500 公尺（平常節奏）；fast＝300 公尺（叫得更急，聽起來越來越近）
+  // slow／fast：關掉語音時 500／300 公尺用（fast 也是選聲音時的試聽）；one：500 公尺叫一聲，接著講完整一句
   const OWL_SOUNDS = {
     // 台灣錄音（蔡明剛 XC439754）：一聲「嘟嘟」，野外約 3 秒叫一次
     owl: {
       files: ["assets/owl-call.mp3"],
       slow: [[0, 0], [3.0, 0]],
       fast: [[0, 0], [1.0, 0], [2.0, 0], [3.0, 0]],
+      one: [[0, 0]], // 500 公尺：叫一聲再講話（一聲約 0.5 秒）
     },
     // 印度錄音（Mandar Bhagat XC417765）調成仿台灣的「嘟、嘟——」：短音＋長音
     owl2: {
       files: ["assets/owl-note1.mp3", "assets/owl-note2.mp3"],
       slow: [[0, 0], [1.0, 1], [3.2, 0], [4.2, 1]],
       fast: [[0, 0], [0.5, 1], [1.25, 0], [1.75, 1], [2.5, 0], [3.0, 1]],
+      one: [[0, 0], [0.5, 1]],
     },
   };
   const hootBufs = {}; // 已解碼的叫聲：{ owl: [AudioBuffer…], owl2: […] }
@@ -433,17 +491,20 @@
       .finally(() => hootLoading.delete(name));
   }
 
+  // 回傳叫完要幾秒（接著講話用）
   function playOwl(pattern) {
     const name = settings.alertSound;
     const bufs = hootBufs[name];
-    if (!audioCtx || !bufs) { loadHoot(name); return beep(pattern === "fast" ? 3 : 1); } // 還沒載入就用嗶聲代替
+    if (!audioCtx || !bufs) { loadHoot(name); beep(pattern === "fast" ? 3 : 1); return 0.4; } // 還沒載入就用嗶聲代替
     const t0 = audioCtx.currentTime + 0.05;
-    for (const [dt, note] of OWL_SOUNDS[name][pattern]) {
+    const notes = OWL_SOUNDS[name][pattern];
+    for (const [dt, note] of notes) {
       const src = audioCtx.createBufferSource();
       src.buffer = bufs[note];
       src.connect(audioCtx.destination);
       src.start(t0 + dt);
     }
+    return 0.05 + notes.at(-1)[0] + bufs[notes.at(-1)[1]].duration + 0.15;
   }
 
   function beep(times) {
@@ -486,7 +547,7 @@
   //   間隔＝90 + 910 ×（距離/100）^1.6 毫秒：100 m 1 秒、50 m 約 0.4 秒、20 m 約 0.17 秒、最後 0.09 秒連續急嘟
   //   （原本是直線比例，最後不夠急，通過時像突然斷掉；2026-12-13 使用者意見）
   // 倒數到 30 公尺內才通過 → 補一聲由高到低的「嘟—嘟」收尾，再接「已通過」語音；中途離開、按結束不播
-  // 和 100 公尺的語音同時開始，不等語音講完（時速 100 時 100 公尺只有 3.6 秒，等語音講完就過了）；通過（距離 < 0 或目標消失）就停
+  // 100 公尺不再講話，只有嘟聲（2026-12-18）；門檻是用推算距離提早觸發的（aheadDist），GPS 那筆可能還在 100 多公尺；通過（目標消失）就停
   // GPS 約 1 秒才更新一次距離，中間用車速推算，嘟聲才會平順地變快；最多只推 2 秒，GPS 太久沒回報就不再往前推
   // 停下來（倒數中停紅燈）：車速 < 5 km/h 暫停嘟聲、畫面照常，起步後從當下的距離接著嘟
   //   iPhone 停住時 GPS 常常不再回報，車速會卡在最後一筆：超過 5 秒沒有新定位也當作停住
@@ -494,7 +555,7 @@
   function countdownOn() {
     const d = state.distance;
     return settings.beep && settings.countdown && state.mode && !state.paused &&
-      d != null && d >= 0 && d <= 100 && state.alerted.has(100) &&
+      d != null && d >= 0 && d <= 160 && state.alerted.has(100) &&
       !(state.mode === "demo" && document.querySelector(".sheet:not([hidden])"));
   }
   function syncCountdown() {
@@ -517,7 +578,7 @@
       return;
     }
     const moved = ((state.speed || 0) / 3.6) * Math.min(2000, Math.max(0, now - state.distAt)) / 1000;
-    const d = Math.max(0, state.distance - moved);
+    const d = Math.min(100, Math.max(0, state.distance - moved));
     cdLastD = d;
     const k = Math.min(1, d / 100);
     const gap = 90 + 910 * k ** 1.6; // 毫秒
@@ -538,6 +599,7 @@
     normal: {
       lang: "zh-TW", pitch: 1, rate: 1.05,
       camera: ({ m, limit, kind = "camera", road }) => `前方 ${m} 公尺，${road ? ROAD_LABEL[road] : ""}${ZH_KIND[kind]}${limit ? `，速限 ${limit}` : ""}`,
+      dist: ({ m }) => `${m} 公尺`,
       over: ({ v }) => `您已經超速，車速 ${v} 公里`,
       marked: () => "已標記",
       again: ({ n }) => `已再次確認，第 ${n} 次`,
@@ -552,6 +614,7 @@
     en: {
       lang: "en-US", pitch: 1, rate: 1,
       camera: ({ m, limit, kind = "camera", road }) => `${road ? EN_ROAD[road] + " " + EN_KIND[kind].toLowerCase() : EN_KIND[kind]} in ${m} meters.${limit ? ` Speed limit ${limit}.` : ""}`,
+      dist: ({ m }) => `${m} meters.`,
       over: ({ v }) => `You are speeding. Current speed ${v} kilometers per hour.`,
       marked: () => "Marked.",
       again: ({ n }) => `Confirmed again. ${n} times.`,
@@ -595,6 +658,7 @@
     u.pitch = st.pitch;
     u.rate = st.rate;
     speechSynthesis.speak(u);
+    return u;
   }
 
   // ---------------- 螢幕常亮 ----------------
@@ -620,7 +684,7 @@
   let simHeading = null; // 模擬行車的車頭方向（給羅盤看）
 
   function newSimCamera() {
-    if (state.alerted.size) announcePassed(state.kind);
+    if (state.alerted.size && !state.alerted.has("passed")) announcePassed(state.kind);
     state.distance = 900 + Math.random() * 1300;
     state.limit = LIMITS[Math.floor(Math.random() * LIMITS.length)];
     state.kind = Math.random() < 0.15 ? "section" : "camera";
@@ -653,6 +717,11 @@
       state.distance -= (state.speed / 3.6) * dt;
       state.distAt = Date.now();
       simHeading = (30 + 50 * Math.sin(now / 15000) + 360) % 360; // 慢慢轉彎
+      // 開過 10 公尺就說「已通過」（和真實行車一樣快），開過 40 公尺才換下一個點
+      if (state.distance < -10 && state.alerted.has(100) && !state.alerted.has("passed")) {
+        state.alerted.add("passed");
+        announcePassed(state.kind);
+      }
       if (state.distance < -40) newSimCamera();
       checkAlerts();
       render();
@@ -690,14 +759,22 @@
   // ---------------- 抬頭顯示（HUD） ----------------
   // 切換：右上按鈕；離開：點兩下畫面（開車時誤觸一下不會跳出）；結束行車也一併離開
   function setMirror(on) {
-    document.body.classList.toggle("mirror", on); // 說明文字在畫面下方（.hud-mirror-hint），6 秒後淡出
+    document.body.classList.toggle("mirror", on); // 上方「點兩下畫面還原」（.hud-mirror-hint），10 秒後淡出
+    $(".hud-mirror-hint").classList.remove("is-again");
+  }
+  // 鏡像中只點一下（想關掉但不知道要點兩下）：提示再出現 4 秒
+  function hintAgain() {
+    const h = $(".hud-mirror-hint");
+    h.classList.remove("is-again");
+    void h.offsetWidth; // 重新開始動畫
+    h.classList.add("is-again");
   }
   $(".hud-mirror").addEventListener("click", (e) => { e.stopPropagation(); setMirror(true); });
   let mirrorTap = 0;
   hud.addEventListener("click", () => {
     if (!document.body.classList.contains("mirror")) return;
     const now = Date.now();
-    if (now - mirrorTap < 450) { setMirror(false); mirrorTap = 0; } else mirrorTap = now;
+    if (now - mirrorTap < 450) { setMirror(false); mirrorTap = 0; } else { mirrorTap = now; hintAgain(); }
   });
 
   // ---------------- 幾何 ----------------
@@ -788,6 +865,7 @@
       const d = distM(lat, lng, c.lat, c.lng);
       if (d > LOOK_AHEAD) continue;
       if (c.flags & 4 && !settings.techAlert) continue;
+      if (alertMemory.get(c.id)?.set.has("passed")) continue;
       // 接近時 GPS 誤差影響變大，角度放寬
       // 已經鎖定（提醒過）的點放寬到 70°：官方座標有時偏離路口一兩百公尺（例：臺中崇德路與文心路口偏 250 m），
       // 照原本 ±35° 會在 300 公尺左右就「消失」、被下一個點搶走；放寬後要真的在旁邊／後面才算通過
@@ -796,20 +874,65 @@
       if (angDiff(bearing(lat, lng, c.lat, c.lng), heading) > tol) continue;
       // 測速點有拍攝方向：跟我的行進方向差太多（對向車道）就不提醒
       if (c.dir != null && angDiff(heading, c.dir) > 60) continue;
+      // 有進路資料的點（科技執法、沒方向的點）：要開在其中一條進路上、朝著它開才算
+      // 已鎖定、或 60 公尺內（路口裡 GPS 會飄）不再檢查，避免提醒到一半消失
+      if (!locked && d > 60) {
+        const ap = Data.approach(c);
+        if (ap && !onApproach(lat, lng, heading, ap)) continue;
+      }
       if (!best || d < best.d) best = { cam: c, d };
     }
     return best;
   }
 
+  // 進路檢查：離某條進路 30 公尺內（GPS 誤差大時放寬，最多 60），而且行進方向和「沿著這段路往測速點」差 50° 以內
+  //   T 字路口對面、建築物後面另一條路上的點，從方向看在正前方，但你不在它的進路上 → 不提醒（2026-12-18 使用者實測）
+  function onApproach(lat, lng, heading, ap) {
+    const acc = lastFix && lastFix.coords.accuracy;
+    const tol = Math.min(60, Math.max(30, (acc || 0) + 15));
+    const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
+    for (const pts of ap) {
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [aLat, aLng] = pts[i + 1], [bLat, bLng] = pts[i]; // a 外、b 內（靠近測速點）
+        const ax = (aLng - lng) * kx, ay = (aLat - lat) * ky, bx = (bLng - lng) * kx, by = (bLat - lat) * ky;
+        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+        if (Math.hypot(ax + t * dx, ay + t * dy) > tol) continue;
+        if (angDiff(heading, bearing(aLat, aLng, bLat, bLng)) <= 50) return true;
+      }
+    }
+    return false;
+  }
+
+  // 定位誤差超過 50 公尺：Wi-Fi 版 iPad、筆電這類沒有 GPS 晶片的裝置，位置是用 Wi-Fi 推算的
+  //   位置一跳幾十公尺，原本自己算的車速會變成 240（2026-12-18 使用者 iPad 實測）
+  const WEAK_ACC = 50, SPEED_ACC = 20;
+  let weakSince = 0, weakTold = false;
+  function trackWeak(acc) {
+    if (!(acc > WEAK_ACC)) { weakSince = 0; return false; }
+    if (!weakSince) weakSince = Date.now();
+    // 連續 10 秒都不準才提醒（剛開定位時前幾筆常常不準）
+    if (!weakTold && Date.now() - weakSince > 10000) {
+      weakTold = true;
+      toast(`定位不精準（誤差約 ${Math.round(acc)} 公尺）：這台裝置可能沒有 GPS（例如 Wi-Fi 版 iPad），車速會顯示「--」，測速提醒也可能不準。請用手機，或到空曠處再試`, 9000);
+    }
+    return true;
+  }
+
   function onFix(pos) {
-    setGps("ok");
     const c = pos.coords;
+    setGps(trackWeak(c.accuracy) ? "weak" : "ok");
     let kmh = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
-    // 有些裝置不給速度，用兩次定位的距離自己算
+    // 有些裝置不給速度，用兩次定位的距離自己算：兩筆都要夠準（誤差 20 公尺內）才算，不然位置一跳就變成時速兩百多
     if (kmh == null && lastFix) {
       const sec = (pos.timestamp - lastFix.timestamp) / 1000;
-      if (sec > 0) kmh = (haversine(lastFix.coords, c) / sec) * 3.6;
-      if (kmh > 250) kmh = null; // GPS 跳點，不是真的車速
+      const accOk = c.accuracy <= SPEED_ACC && lastFix.coords.accuracy <= SPEED_ACC;
+      if (sec > 0 && accOk) {
+        kmh = (haversine(lastFix.coords, c) / sec) * 3.6;
+        // 一秒內車速變化超過 25 km/h（約 0.7 G）不是真的，是定位跳點：沿用上一筆
+        const prev = state.speed;
+        if (kmh > 250 || (prev != null && Math.abs(kmh - prev) / sec > 25)) kmh = prev;
+      }
     }
     lastFix = pos;
     state.speed = kmh == null ? null : kmh < 3 ? 0 : kmh;
@@ -820,10 +943,18 @@
     retarget();
   }
 
+  // 已通過：除了測速點跑到側後方（findTarget 找不到它），距離開始變遠也算——
+  //   曾經靠近到 50 公尺內、現在比最近時多 20 公尺、車子還在走（停紅燈時 GPS 飄不算）
+  //   官方座標偏離路面時角度一直在範圍內，要開過很遠才「消失」，「已通過」就講得很晚（2026-12-18 使用者實測）
+  //   算通過的點在記憶裡標 passed，10 分鐘內不再當目標
   function retarget() {
     if (!lastFix || state.paused) return;
     const c = lastFix.coords;
-    const t = findTarget(c.latitude, c.longitude, motion.heading);
+    let t = findTarget(c.latitude, c.longitude, motion.heading);
+    if (t && passing && t.cam.id === passing.id && passing.minD <= 50 && t.d > passing.minD + 20 && state.speed >= 10) {
+      alertMemory.get(passing.id)?.set.add("passed");
+      t = findTarget(c.latitude, c.longitude, motion.heading);
+    }
     if (passing && (!t || t.cam.id !== passing.id)) {
       const mem = alertMemory.get(passing.id);
       if (passing.minD <= 80 && mem && mem.set.size) {
@@ -893,6 +1024,7 @@
   }
 
   function startGps() {
+    weakSince = 0;
     state.distance = null;
     state.limit = null;
     if (!("geolocation" in navigator)) {
@@ -912,7 +1044,8 @@
 
   function setGps(status) {
     el.gps.classList.toggle("is-ok", status === "ok");
-    el.gps.classList.toggle("is-bad", status === "bad");
+    el.gps.classList.toggle("is-bad", status === "bad" || status === "weak");
+    setText(el.gps.querySelector("b"), status === "weak" ? "定位不準" : "GPS");
   }
 
   // ---------------- 停車自動暫停 ----------------
@@ -1109,17 +1242,35 @@
   function playSample(full) {
     unlockAudio();
     if (full && OWL_SOUNDS[settings.alertSound]) {
-      // 完整示範：慢叫聲 → 快叫聲 → 語音 100 公尺 → 通過
-      playOwl("slow");
-      const slowLen = OWL_SOUNDS[settings.alertSound].slow.at(-1)[0];
-      setTimeout(() => playOwl("fast"), (slowLen + 1.5) * 1000);
+      // 完整示範：叫一聲＋500 公尺完整一句 → 300 公尺 → 150 公尺 → 倒數嘟聲 → 收尾音＋已通過
+      const wait = playOwl("one");
       setTimeout(() => {
-        speak(phrase("camera", { m: 100, limit: 70 }));
-        speak(phrase("passed", { kind: "camera" }), { queue: true });
-      }, (slowLen + 1.5 + OWL_SOUNDS[settings.alertSound].fast.at(-1)[0] + 1.5) * 1000);
+        speak(phrase("camera", { m: 500, limit: 70 }));
+        speak(phrase("dist", { m: 300 }), { queue: true });
+        const last = speak(phrase("dist", { m: 150 }), { queue: true });
+        let done = false;
+        const ticks = () => {
+          if (done) return;
+          done = true;
+          // 3.6 秒開完 100 公尺（時速 100），嘟聲照倒數的節奏越來越快
+          let t = 0;
+          for (let d = 100; d > 0;) {
+            const k = d / 100, gap = 90 + 910 * k ** 1.6;
+            tick(Math.min(0.17, (gap / 1000) * 0.6), 1000 - 250 * k, t / 1000);
+            t += gap;
+            d -= 27.8 * (gap / 1000);
+          }
+          setTimeout(() => {
+            passTone();
+            speak(phrase("passed", { kind: "camera" }), { queue: true });
+          }, t);
+        };
+        if (last) last.onend = () => setTimeout(ticks, 600);
+        setTimeout(ticks, 9000); // 有些瀏覽器不觸發 onend：最多等 9 秒
+      }, wait * 1000);
       return;
     }
-    speak(phrase("camera", { m: 300, limit: 70 }));
+    speak(phrase("camera", { m: 500, limit: 70 }));
     if (full) speak(phrase("over", { v: 82 }), { queue: true });
   }
   function refreshSubRows() {
@@ -1182,6 +1333,11 @@
     $(".cov-list").innerHTML = meta.coverage.map((c) =>
       `<div class="cov-row${c.fixed ? "" : " is-empty"}"><span>${c.name}${diff(c)}</span>${c.fixed ? cell(c.fixed) : `<span class="is-warn">沒有資料</span>`}${cell(c.tech)}${cell(c.section)}</div>`
     ).join("");
+    // 進路比對：科技執法路口、沒方向的點有幾處算出了「哪幾條路會開到它」；沒算到的照舊用方向判斷
+    const ap = meta.approaches;
+    setText($(".cov-approach"), ap
+      ? `路口進路比對：${ap.count}／${ap.targets} 處（科技執法、沒有拍攝方向的點）。有比對到的點，要開在通往它的路上才提醒；其餘照方向判斷。每週自動更新。`
+      : "路口進路比對：還沒有資料，全部照方向判斷。");
     const d = diffSummary(meta);
     setText($(".cov-diff-note"), d ? `最近一次有變動：${d}。縣市名旁：+ 新增、− 移除、改 = 同一個點的速限或地址改了。` : "每天自動更新後，縣市名旁會顯示新增（+）、移除（−）、修改（改）幾筆。");
   }
@@ -1298,8 +1454,16 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-14.4";
+  const APP_VERSION = "2026-12-18.1";
   const WHATS_NEW = [
+    "提醒節奏改成：500 公尺講完整一句（例：前方 500 公尺，快速道路測速照相，速限 90），300、150 公尺只說「300 公尺」「150 公尺」，100 公尺不講話、只有越來越快的嘟聲",
+    "提醒不再晚響：用車速推算位置提早觸發，不用等下一筆 GPS（之前 100 公尺的嘟聲常常 70 公尺才開始）",
+    "「已通過」講得更快：開過測速點、距離開始變遠就說，不用等測速點跑到車子後面",
+    "抬頭顯示（鏡像）：畫面上方用大字提示「點兩下畫面還原」，10 秒後淡出；忘了的話點一下畫面，提示會再出現",
+    "修正 Wi-Fi 版 iPad 這類沒有 GPS 的裝置車速亂跳（會跳到 240）：定位不準時車速顯示「--」，上方顯示紅色「定位不準」並提醒原因",
+    "路口科技執法不再誤報：T 字路口對面、建築物後面另一條路上的科技執法不會再說「前方 500 公尺」，要開在通往它的路上才提醒（用 OpenStreetMap 道路地圖比對，每週自動更新；設定 → 資料可看比對了幾處）",
+    "回到記住的位置：拿掉箭頭線，中間改成大羅盤（上方＝車頭），目的地圖示和名稱繞著羅盤外圈、跟著車頭轉到目的地的方位；下方大字「直線距離剩 3.1 公里」",
+    "修正手機直立時看不到「設定」「結束」按鈕（顯示海拔後被擠出畫面）：GPS、海拔放不下時自動排成兩行",
     "走路導引修正：GPS 速度跳一下不再誤判成開車，箭頭照手機朝向（之前約 60 秒才變對）",
     "計時提醒改用手機通知：到期前 10 分鐘、到期各一則，鎖螢幕、夜梟關掉也收得到；Android 通知上可以直接「延長 1 小時」（iPhone 要從主畫面打開夜梟、iOS 16.4 以上）",
     "計時提醒會自動結束：導引走回到附近、從那裡開車離開、或記了新位置；只送提醒時間和名稱，不送位置",

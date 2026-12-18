@@ -1,0 +1,49 @@
+name: 更新路口進路
+
+# 每週用 OpenStreetMap 臺灣地圖檔重算「哪幾條路會開到科技執法路口、沒方向的測速點」（scripts/approaches.py）
+# 新增的點在下次跑之前照舊用方向判斷，不會漏報
+on:
+  schedule:
+    - cron: "0 19 * * 0" # 每週一台灣時間 03:00（每天的測速資料 04:30 才跑）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 下載臺灣地圖檔（Geofabrik，約 330 MB，對 MD5）
+        run: |
+          curl -sSfL --retry 3 -o taiwan.osm.pbf https://download.geofabrik.de/asia/taiwan-latest.osm.pbf
+          curl -sSfL --retry 3 -o taiwan.md5 https://download.geofabrik.de/asia/taiwan-latest.osm.pbf.md5
+          echo "$(cut -d' ' -f1 taiwan.md5)  taiwan.osm.pbf" | md5sum -c -
+      - name: 算進路
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: uv run --no-project --with osmium python scripts/approaches.py taiwan.osm.pbf
+      - name: 更新目錄（index.json 記下進路的版本）
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: uv run scripts/build_data.py --no-county
+      - name: 有變動才提交
+        run: |
+          rm -f taiwan.osm.pbf taiwan.md5
+          if git diff --quiet -- data && [ -z "$(git ls-files --others --exclude-standard data)" ]; then
+            echo "進路沒有變動"
+            exit 0
+          fi
+          git config user.name "nightowl-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "自動更新路口進路 $(TZ=Asia/Taipei date +%F)"
+          git pull --rebase
+          git push

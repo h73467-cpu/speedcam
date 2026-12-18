@@ -434,79 +434,64 @@ ${fmtLL(p)}`)}`;
   }
 
   // ---------------- 導引畫面（分半／全螢幕） ----------------
-  // 線從「目前位置」連到目的地，跟著你的方向轉；線朝正上方＝直走
-  // 一開始線撐滿導引區（依角度算最長能畫多長，斜的時候用對角），越走越近線就越短
+  // 中間一個大羅盤：上方＝車頭／面向的方向，琥珀色指針指著目的地
+  // 目的地的圖釘和名稱繞著羅盤外圈，跟著車頭轉到目的地的方位；下方寫「直線距離剩 XX」
+  // （原本是「藍點 → 箭頭線 → 圖釘」，線會越走越短；2026-12-18 使用者改成只留羅盤和目的地，羅盤放大）
   let target = "cur";
-  let rayWant = null, rayShown = null, rayRaf = 0; // 線的角度（螢幕上，0＝正上方），慢慢轉過去不要跳
-  let fracWant = 1, fracShown = 1; // 線的長度（撐滿＝1），也慢慢變
+  let rayWant = null, rayShown = null, rayRaf = 0; // 目的地在螢幕上的角度（0＝正上方），慢慢轉過去不要跳
   let arrivedSaid = false;
-  const PAD_X = 34, PAD_Y = 46, MIN_LEN = 56; // 兩端留給藍點、圖釘的空間；最短的線
+  const ORBIT_PAD = 46; // 羅盤外圈留給圖釘的寬度
 
   function placeRay() {
     rayRaf = 0;
-    if (guide.hidden || rayWant == null) return;
+    if (guide.hidden) return;
+    const stage = $(".park-stage");
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const cx = w / 2, cy = h / 2;
+    // 羅盤：撐滿導引區（扣掉外圈圖釘的空間）
+    const D = Math.max(90, Math.min(420, Math.min(w, h) - 2 * ORBIT_PAD));
+    const cmp = $(".park-cmp");
+    cmp.style.width = `${D}px`;
+    cmp.style.transform = `translate(${cx - D / 2}px, ${cy - D / 2}px)`;
+    if (rayWant == null) return;
     if (rayShown == null) rayShown = rayWant;
     const diff = ((rayWant - rayShown + 540) % 360) - 180;
     rayShown = Math.abs(diff) < 0.5 ? rayWant : rayShown + diff * 0.25;
-    const df = fracWant - fracShown;
-    fracShown = Math.abs(df) < 0.003 ? fracWant : fracShown + df * 0.2;
-    const stage = $(".park-stage");
-    const w = stage.clientWidth, h = stage.clientHeight;
     const a = rad(rayShown);
     const sx = Math.sin(a), sy = -Math.cos(a);
-    const fit = Math.max(20, Math.min(
-      Math.abs(sx) > 1e-3 ? (w - 2 * PAD_X) / Math.abs(sx) : Infinity,
-      Math.abs(sy) > 1e-3 ? (h - 2 * PAD_Y) / Math.abs(sy) : Infinity,
-    ));
-    const r = Math.max(Math.min(MIN_LEN, fit), fit * fracShown);
-    // 線的中點在畫面中間：越近兩端一起往中間收
-    const px = w / 2 - (sx * r) / 2, py = h / 2 - (sy * r) / 2; // 目前位置
-    const ex = px + sx * r, ey = py + sy * r; // 目的地
-    const ray = $(".park-ray");
-    ray.style.height = `${r}px`;
-    ray.style.left = `${px}px`;
-    ray.style.top = `${py}px`;
-    ray.style.transform = `translate(-50%, -100%) rotate(${rayShown}deg)`;
-    $(".park-me").style.transform = `translate(${px}px, ${py}px)`;
-    // 圖釘的尖端在線的尾端（箭頭尖）
-    $(".park-pin").style.transform = `translate(${ex - 20}px, ${ey - 37}px)`;
-    // 距離放在兩點中間；線短時移到線旁邊，不要蓋住藍點和圖釘
-    const dist = $(".park-dist");
-    const dw = dist.offsetWidth, dh = dist.offsetHeight;
-    let mx = (px + ex) / 2, my = (py + ey) / 2;
-    if (r < dw * Math.abs(sx) + dh * Math.abs(sy) + 80) {
-      const off = (Math.abs(sy) * dw + Math.abs(sx) * dh) / 2 + 18;
-      mx += sy * off; my -= sx * off; // 垂直於線、和目的地名字相反的那一側
-    }
-    mx = Math.max(dw / 2 + 2, Math.min(w - dw / 2 - 2, mx));
-    my = Math.max(dh / 2 + 2, Math.min(h - dh / 2 - 2, my));
-    dist.style.transform = `translate(${mx - dw / 2}px, ${my - dh / 2}px)`;
-    // 名字放在圖釘旁邊、離開線的那一側；超出邊界就往內收
+    // 圖釘（尖端朝下，40×40）中心在羅盤外圈
+    const R = D / 2 + 22;
+    const px = Math.max(20, Math.min(w - 20, cx + sx * R));
+    const py = Math.max(20, Math.min(h - 20, cy + sy * R));
+    $(".park-pin").style.transform = `translate(${px - 20}px, ${py - 20}px)`;
+    // 名稱：圖釘在上下方時放旁邊（左右比較寬），在左右兩側時放圖釘下面（太下面就放上面）
     const name = $(".park-dest-name");
     const nw = name.offsetWidth, nh = name.offsetHeight;
-    // 旁邊放不下時改放圖釘上方或下方（線從下面來就放上面，反之放下面）
-    let x = sx >= -0.05 ? ex + 22 : ex - 22 - nw;
-    let y = ey - 20 - nh / 2;
-    if (x < 4 || x + nw > w - 4) {
-      x = ex - nw / 2;
-      y = sy < 0 ? ey - 40 - nh : ey + 6;
+    let x, y;
+    if (Math.abs(sy) >= 0.7) {
+      x = sx >= 0 ? px + 22 : px - 22 - nw;
+      if (x + nw > w - 4) x = px - 22 - nw;
+      if (x < 4) x = px + 22;
+      y = py - nh / 2;
+    } else {
+      x = px - nw / 2;
+      y = py + 22;
+      if (y + nh > h - 2) y = py - 22 - nh;
     }
     x = Math.max(4, Math.min(w - nw - 4, x));
     y = Math.max(2, Math.min(h - nh - 2, y));
     name.style.transform = `translate(${x}px, ${y}px)`;
-    if (rayShown !== rayWant || fracShown !== fracWant) rayRaf = requestAnimationFrame(placeRay);
+    if (rayShown !== rayWant) rayRaf = requestAnimationFrame(placeRay);
   }
-  function setRay(deg, frac = 1) {
+  function setRay(deg) {
     rayWant = deg == null ? null : (deg + 360) % 360;
-    fracWant = Math.max(0, Math.min(1, frac));
     guide.classList.toggle("is-idle", rayWant == null);
-    if (rayWant != null && !rayRaf) rayRaf = requestAnimationFrame(placeRay);
+    if (!rayRaf) rayRaf = requestAnimationFrame(placeRay);
   }
   function snapRay() {
-    if (guide.hidden || rayWant == null) return;
+    if (guide.hidden) return;
     cancelAnimationFrame(rayRaf);
     rayShown = rayWant;
-    fracShown = fracWant;
     placeRay();
   }
   window.addEventListener("resize", snapRay);
@@ -537,7 +522,7 @@ ${fmtLL(p)}`)}`;
     drawCompass(spot);
     setText($(".park-dest-name"), destName(spot));
     if (!me) {
-      setText($(".park-dist"), "--");
+      setText($(".park-dist b"), "--");
       setText($(".park-turn"), "等待 GPS 定位…");
       setText($(".park-hint"), "");
       setRay(null);
@@ -545,10 +530,7 @@ ${fmtLL(p)}`)}`;
     }
     const d = distM(me, spot);
     const b = bearing(me, spot);
-    // 箭頭固定長度（撐滿導引區），只有距離數字變；最後 100 公尺才縮短，表示快到了
-    // （原本按「這次看過最遠的距離」比例縮短，從 30 公里外導引時剩 2 公里就只剩不到 1 公分；2026-12-13 使用者意見）
-    const frac = Math.min(1, d / 100);
-    setText($(".park-dist"), fmtDist(d));
+    setText($(".park-dist b"), fmtDist(d));
     const f = facingNow();
     guide.classList.toggle("is-north", !f);
     // 高度差（登山用）：GPS 高度誤差約 10～20 公尺，差太少就不講
@@ -571,12 +553,12 @@ ${fmtLL(p)}`)}`;
     guide.classList.remove("is-here");
     if (d > 60) arrivedSaid = false;
     if (!f) {
-      setRay(b, frac); // 沒有方向：北方朝上畫
+      setRay(b); // 沒有方向：北方朝上畫
       setText($(".park-turn"), `目的地在你的${compassName(b)}方`);
-      hint(orientOn ? "北方朝上，開始移動後線會跟著你轉" : "北方朝上，按「指南針」或開始移動，線會跟著你轉", alt);
+      hint(orientOn ? "北方朝上，開始移動後羅盤會跟著你轉" : "北方朝上，按「指南針」或開始移動，羅盤會跟著你轉", alt);
     } else {
       const rel = (b - f.deg + 360) % 360;
-      setRay(rel, frac);
+      setRay(rel);
       const t = turnText(rel);
       setText($(".park-turn"), t.big);
       hint(t.small, f.src, alt);
@@ -652,7 +634,6 @@ ${fmtLL(p)}`)}`;
     App.startDrive?.(simulate ? "demo" : "gps");
     guide.hidden = false;
     rayShown = null;
-    fracShown = fracWant = 1;
     arrivedSaid = false;
     // 一開始用哪種畫面：模擬導引是走路 → 全螢幕；自動 → 看現在的車速；沒開自動 → 上次選的
     const v = App.state.speed;

@@ -131,6 +131,22 @@ window.NightOwlData = (() => {
     return out;
   }
 
+  // ---------------- 進路（scripts/approaches.py） ----------------
+  // { "lat,lng": [[dlat, dlng, …], …] }，1e-5 度；每條進路第一點靠近測速點
+  // 有進路的點：App 只有在你開在其中一條進路上、朝著它開時才提醒（app.js onApproach）
+  let approaches = new Map();
+  function rebuildApproaches(obj) {
+    approaches = new Map();
+    for (const [key, list] of Object.entries(obj || {})) {
+      const [lat, lng] = key.split(",").map(Number);
+      approaches.set(key, list.map((flat) => {
+        const pts = [];
+        for (let i = 0; i < flat.length; i += 2) pts.push([lat + flat[i] / 1e5, lng + flat[i + 1] / 1e5]);
+        return pts;
+      }));
+    }
+  }
+
   // ---------------- 載入與同步 ----------------
   async function loadLocal() {
     try {
@@ -143,6 +159,7 @@ window.NightOwlData = (() => {
       }
       rebuild(files);
       rebuildHots(await get("hotspots"));
+      rebuildApproaches(await get("approaches"));
     } catch (e) {
       console.warn("讀取本機測速資料失敗", e);
     }
@@ -216,6 +233,20 @@ window.NightOwlData = (() => {
         console.warn("事故熱點下載失敗", e);
       }
     }
+    // 進路：hash 變了才下載（每週更新）；下載失敗就照舊用方向判斷
+    if (next.approaches && (!meta || !meta.approaches || meta.approaches.hash !== next.approaches.hash || !approaches.size)) {
+      try {
+        const r = await fetch(`data/approaches.json?v=${next.approaches.hash}`);
+        if (r.ok) {
+          const obj = await r.json();
+          await set("approaches", obj);
+          rebuildApproaches(obj);
+        } else next.approaches = meta && meta.approaches;
+      } catch (e) {
+        next.approaches = meta && meta.approaches;
+        console.warn("進路下載失敗", e);
+      }
+    }
     next.checked = Date.now();
     await set("meta", next);
     meta = next;
@@ -231,6 +262,8 @@ window.NightOwlData = (() => {
     sectionLen,
     nearHot,
     hotCount: () => hots.length,
+    approach: (c) => approaches.get(`${c.lat},${c.lng}`),
+    approachCount: () => approaches.size,
     hots: () => hots,
     meta: () => meta,
     count: () => cams.length,

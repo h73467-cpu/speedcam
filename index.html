@@ -36,10 +36,12 @@
   <!-- 駕駛畫面 -->
   <main id="hud" data-level="0">
     <header class="hud-top">
-      <span class="hud-gps" data-show="showGps"><i></i><b>GPS</b></span>
-      <span class="hud-clock" data-show="showClock"></span>
-      <span class="hud-alt" data-show="showAlt" hidden></span>
-      <span class="hud-mode"></span>
+      <div class="hud-info">
+        <span class="hud-gps" data-show="showGps"><i></i><b>GPS</b></span>
+        <span class="hud-clock" data-show="showClock"></span>
+        <span class="hud-alt" data-show="showAlt" hidden></span>
+        <span class="hud-mode"></span>
+      </div>
       <button class="hud-gear hud-mirror" type="button" aria-label="抬頭顯示" data-show="showMirror">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6 18l3-11h6l3 11M12 4v3"/></svg>
       </button>
@@ -95,7 +97,7 @@
 
     <button class="hud-park" type="button" data-show="showPark"><b class="pin-ico"></b><span class="hud-park-text">記住這裡<small class="hud-park-sub"></small></span></button>
 
-    <p class="hud-mirror-hint">抬頭顯示：手機平放在儀表板，頂端朝向自己；點兩下畫面離開</p>
+    <p class="hud-mirror-hint"><b>點兩下畫面還原</b><small>抬頭顯示：手機平放在儀表板，頂端朝向自己</small></p>
 
     <section class="hud-mark" data-show="showMark">
       <button class="mark-btn" type="button" data-type="fixed"><span>＋ 標記</span></button>
@@ -212,7 +214,7 @@
         <button type="button" role="radio" data-value="owl2">貓頭鷹（印度）</button>
         <button type="button" role="radio" data-value="voice">全部語音</button>
       </div>
-      <p class="set-note">都是黃嘴角鴞的叫聲。台灣：台灣錄音的「嘟嘟」，500 公尺照野外節奏叫兩次、300 公尺每秒一次連叫四次。印度：印度錄音調成「嘟、嘟——」短長兩聲，300 公尺叫得更急。100 公尺才用語音說距離和速限。科技執法也是同樣三段提醒。可以按下面的「試聽」聽完整流程。</p>
+      <p class="set-note">都是黃嘴角鴞的叫聲。台灣：台灣錄音的「嘟嘟」；印度：印度錄音調成「嘟、嘟——」短長兩聲。500 公尺先叫一聲，接著講完整一句（例：前方 500 公尺，測速照相，速限 70）；300、150 公尺只說距離；100 公尺不講話，只有越來越快的倒數嘟聲。科技執法也一樣。關掉語音時改成 500 公尺叫兩次、300 公尺連叫四次。可以按下面的「試聽」聽完整流程。</p>
 
       <h3>語音風格</h3>
       <div class="seg" role="radiogroup" aria-label="語音風格" data-setting="voiceStyle">
@@ -243,7 +245,7 @@
         <div class="set-row"><span>目前所在位置<small class="here-coord">按「定位」顯示經緯度</small></span><span class="set-btns"><button type="button" class="set-btn here-locate">定位</button><button type="button" class="set-btn here-line" hidden>LINE</button><button type="button" class="set-btn here-share" hidden>分享</button></span></div>
         <div class="set-row"><span>目前<small class="spot-sum-cur">還沒有記住任何位置</small></span><span class="set-btns"><button type="button" class="set-btn spot-save">記住這裡</button><button type="button" class="set-btn spot-open" data-which="cur" hidden>回到這裡</button></span></div>
         <div class="set-row spot-row-prev" hidden><span>上一次<small class="spot-sum-prev"></small></span><span class="set-btns"><button type="button" class="set-btn spot-open" data-which="prev">回到這裡</button><button type="button" class="set-btn spot-swap">換回這筆</button></span></div>
-        <div class="set-row"><span>模擬導引<small>從台中中央公園走回林酒店，自己跑一遍（約 1 分鐘），看箭頭怎麼指</small></span><button type="button" class="set-btn spot-sim">模擬導引</button></div>
+        <div class="set-row"><span>模擬導引<small>從台中中央公園走回林酒店，自己跑一遍（約 1 分鐘），看羅盤和目的地怎麼轉</small></span><button type="button" class="set-btn spot-sim">模擬導引</button></div>
       </div>
       <p class="set-note">按「記住這裡」（行車畫面的圖釘按鈕、開始畫面或這裡）就記下目前位置：停車處、飯店、登山口都可以。每次按都會蓋掉目前這筆，被蓋掉的留在「上一次」，按錯可以換回來。「回到這裡」會先用大字顯示目的地（有取名字就顯示名字，沒有就顯示記住的時間），按「確認」後開始導引：一條線從藍點（你）連到目的地的圖釘，跟著你的方向轉，線朝正上方就是直走；一開始線撐滿畫面，越走越近線越短。走路時導引是全螢幕（角落有小車速，接近測速點上方會跳警示），開車時畫面分成測速＋導引兩半；右上的按鈕可以自己切換。</p>
       <p class="set-note">導引畫的是<b>直線方向</b>，不是沿著馬路或步道的路線。登山時請循原來的步道走，不要照直線穿越。開車時用 GPS 的行進方向（車上的指南針會被干擾），走路時用手機指南針。GPS 不需要網路，沒有訊號也能定位。夜梟要開在前景才拿得到位置。</p>
@@ -263,6 +265,7 @@
         <div class="cov-list"></div>
       </div>
       <p class="set-note cov-diff-note"></p>
+      <p class="set-note cov-approach"></p>
       <p class="set-warn cov-stale" hidden></p>
       <p class="set-note">「科技」是路口闖紅燈、不停讓行人、違規轉彎等照相；「區間」是區間測速的起點。和警政署測速點重疊的已合併。</p>
       <p class="set-warn">嘉義市、宜蘭縣、花蓮縣、連江縣的科技執法，以及桃園、屏東、花蓮、臺東、雲林的區間測速，官方沒有可用的座標資料，這些地方的提醒不完整。臺南市科技執法只有路口名稱，座標是用地圖換算的，不在路口的地點（例：高鐵站、公車站周邊）沒有收錄。部分測速點的方向寫成「往大溪方向」這類地名，看不出方位，會兩個方向都提醒。</p>
@@ -381,28 +384,26 @@
       <button type="button" class="park-close">結束</button>
     </div>
     <div class="park-stage">
-      <span class="park-ray" aria-hidden="true"></span>
-      <span class="park-me" aria-hidden="true"><i class="park-cone"></i><i class="park-dot"></i></span>
+      <div class="park-cmp">
+        <svg class="cmp-dial park-cmp-dial" viewBox="-50 -50 100 100" aria-hidden="true">
+          <g class="cmp-rose">
+            <circle class="cmp-ring" r="47"/>
+            <path class="cmp-ticks" d="M47 0h-7M0 47v-7M-47 0h7M33.2-33.2l-4 4M33.2 33.2l-4-4M-33.2 33.2l4-4M-33.2-33.2l4 4"/>
+            <path class="cmp-ntick" d="M0-47v10"/>
+          </g>
+          <text class="cmp-n" data-deg="0" y="-31">北</text><text data-deg="90" x="31">東</text><text data-deg="180" y="31">南</text><text data-deg="270" x="-31">西</text>
+          <g class="cmp-needle"><path d="M0-24 8 10 0 4-8 10Z"/></g>
+        </svg>
+      </div>
       <span class="park-pin" aria-hidden="true"></span>
       <b class="park-dest-name"></b>
-      <b class="park-dist">--</b>
     </div>
     <div class="park-foot">
       <div class="park-foot-row">
-        <div class="park-cmp">
-          <svg class="cmp-dial park-cmp-dial" viewBox="-50 -50 100 100" aria-hidden="true">
-            <g class="cmp-rose">
-              <circle class="cmp-ring" r="47"/>
-              <path class="cmp-ticks" d="M47 0h-7M0 47v-7M-47 0h7M33.2-33.2l-4 4M33.2 33.2l-4-4M-33.2 33.2l4-4M-33.2-33.2l4 4"/>
-              <path class="cmp-ntick" d="M0-47v10"/>
-            </g>
-            <text class="cmp-n" data-deg="0" y="-31">北</text><text data-deg="90" x="31">東</text><text data-deg="180" y="31">南</text><text data-deg="270" x="-31">西</text>
-            <g class="cmp-needle"><path d="M0-24 8 10 0 4-8 10Z"/></g>
-          </svg>
-          <span class="park-cmp-label">--</span>
-        </div>
-        <small class="park-hint"></small>
+        <span class="park-dist">直線距離剩 <b>--</b></span>
+        <span class="park-cmp-label">--</span>
       </div>
+      <small class="park-hint"></small>
       <button type="button" class="set-btn park-compass" hidden>開啟指南針（知道往左或往右）</button>
       <p class="park-status"></p>
     </div>
