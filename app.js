@@ -29,13 +29,13 @@
     ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛調暗；車速、距離、羅盤保持清楚", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
-    ["alert", "voice", "語音播報", "500 公尺講完整一句（例：前方 500 公尺，測速照相，速限 70），300、150 公尺只說距離，100 公尺只有倒數嘟聲", true],
+    ["alert", "voice", "語音播報", "500 公尺講完整一句（例：前方 500 公尺，測速照相，速限 70），300、150 公尺只說距離。100 公尺的倒數嘟聲由下面的「嘟聲、嗶聲」控制", true],
     ["alert", "overVoice", "超速提醒", "接近測速點時超速，播報目前車速", true, "voice"],
     ["alert", "passVoice", "通過後通知", "通過測速點後語音告知，例：已通過測速照相", true, "voice"],
     ["alert", "techAlert", "科技執法提醒", "路口闖紅燈、不停讓行人、違規轉彎等照相，和測速一樣 500／300／150 公尺提醒、100 公尺倒數嘟聲；市區太吵可以關掉", true],
     ["alert", "hotAlert", "事故熱點提醒", "前方 300 公尺是事故特別多的路口或路段（一年 30 件以上，內政部 A1、A2 傷亡事故資料）時語音提醒一次；國道不算", true],
     ["alert", "schoolAlert", "學區提醒", "上下學時段（週一到週五 07:00–08:15、12:00–12:40、15:50–17:30）接近學校附近的測速點時，多提醒一句「學校附近，注意學童」。寒暑假、假日也照常提醒（有輔導課）", true],
-    ["alert", "beep", "警示音", "", true],
+    ["alert", "beep", "嘟聲、嗶聲", "最後 100 公尺倒數和其他嗶聲的總開關，所有測速點、科技執法都適用。語音和貓頭鷹叫聲不受這個開關影響。iPhone 開靜音時可能聽不到嘟聲，但語音照講；可以停車時按「試聽」確認", true],
     ["alert", "countdown", "最後 100 公尺倒數嘟聲", "100 公尺起只有嘟、嘟（不講話），越靠近越快，通過就停；關掉時 100 公尺嗶兩聲", true, "beep"],
     ["alert", "vibrate", "震動", "只有 Android 有效", true],
     ["safety", "passenger", "乘客模式", "由乘客操作時打開，行進中也能整理標記；每次開 App 都會自動關閉", false],
@@ -163,7 +163,7 @@
     const level = levelOf(state.distance);
     if (hud.dataset.level !== String(level)) hud.dataset.level = level;
 
-    const over = level > 0 && state.speed != null && state.limit != null && state.speed > state.limit;
+    const over = level > 0 && state.kind !== "tech" && state.speed != null && state.limit != null && state.speed > state.limit;
     hud.classList.toggle("is-over", over);
     checkOverspeed(level);
 
@@ -273,18 +273,17 @@
   function checkAlerts() {
     if (state.distance == null) return;
     const d = aheadDist();
-    const list = THRESHOLDS;
-    for (const t of list) {
-      if (d <= t && !state.alerted.has(t)) {
-        // 一次跳過好幾個門檻時，只提醒最近的那個
-        list.filter((x) => x >= t).forEach((x) => state.alerted.add(x));
-        alertAt(t);
-        break;
-      }
-    }
+    // 一次跳過好幾個門檻時（路口附近才鎖定、同一路口換到下一個點），只提醒最近的那個
+    //   原本從 500 開始找，100 公尺內才鎖定時會 500、300、150、100 連續補報，貓頭鷹連叫好幾聲（2026-12-23）
+    const crossed = THRESHOLDS.filter((x) => d <= x);
+    const t = Math.min(...crossed);
+    if (!crossed.length || state.alerted.has(t)) return;
+    crossed.forEach((x) => state.alerted.add(x));
+    alertAt(t);
   }
   setInterval(() => {
     if (state.mode === "gps" && !state.paused && state.distance != null && state.distance <= 600) {
+      keepAudio(); // 接近測速點就先把被中斷的音訊救回來，不要等到 100 公尺才發現沒聲音
       checkAlerts();
       syncCountdown();
       checkPassedAhead();
@@ -315,6 +314,7 @@
     const full = !state.alerted.has("full"); // 這個點還沒講過完整的一句
     if (meters <= 100) {
       if (full && settings.voice) sayFull(meters); // 一直到 100 公尺才第一次提醒：還是要講出是什麼、速限多少
+      else if (settings.voice && settings.beep && !keepAudio()) speak(phrase("dist", { m: meters })); // 嘟聲放不出來：改用語音，不能完全沒聲音
       if (settings.beep && !settings.countdown) beep(2);
       return;
     }
@@ -428,7 +428,8 @@
   function checkOverspeed(level) {
     const { speed, limit } = state;
     // 離開測速點範圍才重置；同一個測速點附近兩次提醒至少隔 15 秒
-    if (level === 0 || speed == null || limit == null) { overState.active = false; overState.lastAt = 0; return; }
+    // 科技執法只標速限、不做超速提醒（多半是抓闖紅燈、違規轉彎）
+    if (level === 0 || speed == null || limit == null || state.kind === "tech") { overState.active = false; overState.lastAt = 0; return; }
     if (!overState.active && speed > limit) {
       overState.active = true;
       if (trip) trip.over++;
@@ -476,6 +477,28 @@
       speechSynthesis.speak(u);
     }
   }
+  // 嘟聲、叫聲走 Web Audio，和語音是分開的：來電、Siri、切到別的 App 後，手機會把它停掉（suspended／iPhone 的 interrupted），
+  //   原本只有按「開始」時啟動一次，被停掉後語音照講、100 公尺的嘟聲卻整趟都沒有（2026-12-23 使用者回報）
+  // 沒在播就叫它恢復；iPhone 有時狀態寫 running 但時間不走，停住 1 秒以上就先暫停再恢復
+  // 回傳現在放不放得出聲音
+  let audioSeen = { t: -1, at: 0 }, audioKickAt = 0;
+  function keepAudio() {
+    if (!audioCtx) return false;
+    const now = Date.now();
+    if (audioCtx.currentTime !== audioSeen.t) audioSeen = { t: audioCtx.currentTime, at: now };
+    const running = audioCtx.state === "running";
+    const frozen = running && now - audioSeen.at > 1000;
+    if (running && !frozen) return true;
+    if (now - audioKickAt >= 1000 && !document.hidden) {
+      audioKickAt = now;
+      const ctx = audioCtx;
+      (frozen ? ctx.suspend() : Promise.resolve()).then(() => ctx.resume()).catch(() => {});
+    }
+    return false;
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.mode) keepAudio(); });
+  // 有些手機一定要碰一下畫面才准恢復
+  document.addEventListener("click", () => { if (state.mode) keepAudio(); }, true);
   const hootLoading = new Set();
   function loadHoot(name) {
     const snd = OWL_SOUNDS[name];
@@ -582,7 +605,7 @@
     cdLastD = d;
     const k = Math.min(1, d / 100);
     const gap = 90 + 910 * k ** 1.6; // 毫秒
-    if (!document.hidden) tick(Math.min(0.17, (gap / 1000) * 0.6), 1000 - 250 * k);
+    if (keepAudio() && !document.hidden) tick(Math.min(0.17, (gap / 1000) * 0.6), 1000 - 250 * k);
     cdTimer = setTimeout(cdLoop, gap);
   }
   // 通過的收尾音：高音拉長＋低音，「嘟——嘟」
@@ -827,7 +850,7 @@
     const now = Date.now();
     return loadMarks().filter((m) => markActive(m, now)).map((m) => ({
       id: "mark:" + m.id, lat: m.lat, lng: m.lng, limit: m.limit, dir: m.dir,
-      kind: m.type === "mobile" ? "mobile" : "mine",
+      kind: m.type === "mobile" ? "mobile" : m.type === "tech" ? "tech" : "mine",
     }));
   }
 
@@ -864,7 +887,7 @@
     for (const c of list) {
       const d = distM(lat, lng, c.lat, c.lng);
       if (d > LOOK_AHEAD) continue;
-      if (c.flags & 4 && !settings.techAlert) continue;
+      if ((c.flags & 4 || c.kind === "tech") && !settings.techAlert) continue; // 自己標的科技執法也照這個開關
       if (alertMemory.get(c.id)?.set.has("passed")) continue;
       // 接近時 GPS 誤差影響變大，角度放寬
       // 已經鎖定（提醒過）的點放寬到 70°：官方座標有時偏離路口一兩百公尺（例：臺中崇德路與文心路口偏 250 m），
@@ -973,7 +996,7 @@
       state.distance = t.d;
       state.distAt = Date.now();
       state.kind = t.cam.kind || (t.cam.flags & 1 ? "section" : t.cam.flags & 4 ? "tech" : "camera");
-      state.limit = state.kind === "tech" ? null : t.cam.limit; // 科技執法不測速，不做超速提醒
+      state.limit = t.cam.limit; // 科技執法官方資料多半沒有速限（631 處有 85 處），有的就標出來
       state.school = !!(t.cam.flags & 16) && settings.schoolAlert && schoolTime();
       // 第一次鎖定這個點時決定要不要講道路類型，之後不變（避免減速時說法前後不一）
       if (!passing || passing.id !== targetId) state.road = roadToSay(t.cam);
@@ -1454,8 +1477,14 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-18.1";
+  const APP_VERSION = "2026-12-23.1";
   const WHATS_NEW = [
+    "自建標記可以選「科技執法」：官方資料沒有的路口可以自己補，提醒時會說「路口科技執法」（停車後在標記整理裡選類型）",
+    "修正有些科技執法路口完全沒提醒：沿臺中環中路開到西屯路口沒有報，原因是官方座標偏在路口一角、車道離太遠；全台類似的路口一起修正",
+    "科技執法標上速限：官方資料有寫速限的點（目前 85 處，在彰化、雲林、嘉義、臺南、屏東），畫面、語音、地圖都會標；沒寫的照舊顯示「--」",
+    "設定的「警示音」改名「嘟聲、嗶聲」，並寫清楚它管哪些聲音、和語音是分開的",
+    "修正最後 100 公尺有時完全沒有嘟聲：來電、切到別的 App 後手機會停掉嘟聲，現在會自動恢復；真的放不出來時改用語音說「100 公尺」",
+    "修正接近路口時貓頭鷹連叫好幾聲：很近才偵測到測速點時，只提醒一次",
     "提醒節奏改成：500 公尺講完整一句（例：前方 500 公尺，快速道路測速照相，速限 90），300、150 公尺只說「300 公尺」「150 公尺」，100 公尺不講話、只有越來越快的嘟聲",
     "提醒不再晚響：用車速推算位置提早觸發，不用等下一筆 GPS（之前 100 公尺的嘟聲常常 70 公尺才開始）",
     "「已通過」講得更快：開過測速點、距離開始變遠就說，不用等測速點跑到車子後面",

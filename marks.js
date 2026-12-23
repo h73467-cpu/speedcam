@@ -11,7 +11,9 @@ window.NightOwlMarks = (() => {
   const LIMITS = [30, 40, 50, 60, 70, 80, 90, 100, 110];
   const DIRS = [null, 0, 45, 90, 135, 180, 225, 270, 315];
   const DIR_ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
-  const TYPE_NAME = { fixed: "固定式", mobile: "移動式" };
+  const TYPE_NAME = { fixed: "固定式", mobile: "移動式", tech: "科技執法" };
+  const DEFAULT_NAME = { fixed: "自建測速點", mobile: "移動式測速", tech: "自建科技執法" };
+  const nameOf = (m) => esc(m.note) || DEFAULT_NAME[m.type] || "自建測速點";
 
   const sheet = { list: $("#marks"), editor: $("#editor"), map: $("#map") };
   let listMode = "pending"; // pending 待確認 / all 全部
@@ -54,7 +56,7 @@ window.NightOwlMarks = (() => {
       ].filter(Boolean).join("・");
       return `<button type="button" class="mk-row${active ? "" : " is-expired"}" data-id="${esc(m.id)}">
         <span class="mk-type mk-type--${m.type}">${TYPE_NAME[m.type] || "固定式"}</span>
-        <span class="mk-main"><b>${esc(m.note) || (m.type === "mobile" ? "移動式測速" : "自建測速點")}</b><small>${bits}</small></span>
+        <span class="mk-main"><b>${nameOf(m)}</b><small>${bits}</small></span>
         <span class="mk-state">${!active ? "已過期" : m.confirmed ? "" : "待確認"}</span>
       </button>`;
     }).join("") : `<p class="set-note">${listMode === "pending" ? "沒有待確認的標記。" : "還沒有標記。開車時按畫面下方的「＋ 標記」就會記下位置。"}</p>`;
@@ -92,8 +94,8 @@ window.NightOwlMarks = (() => {
     $(".ed-body").innerHTML = `
       <p class="ed-meta">標記於 ${fmtTime(m.time)}${m.speed != null ? `・當時車速 ${m.speed} km/h` : ""}${m.count > 1 ? `・看到 ${m.count} 次（最後 ${fmtTime(m.lastSeen)}）` : ""}</p>
       <h3>類型</h3>
-      <div class="seg">${seg("type", [["fixed", "固定式"], ["mobile", "移動式（警察）"]], m.type)}</div>
-      <p class="set-note">移動式在最後一次看到後 ${App.MOBILE_DAYS} 天內才會提醒。</p>
+      <div class="seg">${seg("type", [["fixed", "固定式"], ["mobile", "移動式（警察）"], ["tech", "科技執法"]], m.type)}</div>
+      <p class="set-note">移動式在最後一次看到後 ${App.MOBILE_DAYS} 天內才會提醒。科技執法是路口抓闖紅燈、違規轉彎等，只標速限、不做超速提醒。</p>
       <h3>速限</h3>
       <div class="seg seg--grid">${seg("limit", LIMITS.map((v) => [v, v]).concat([["", "不確定"]]), m.limit ?? "")}</div>
       ${m.limitGuess && m.limit === m.limitGuess ? `<p class="set-note">依標記時車速預填 ${m.limitGuess}，不對請改。</p>` : ""}
@@ -277,7 +279,7 @@ window.NightOwlMarks = (() => {
 
   function camPopup(c) {
     const tags = [c.flags & 1 ? "區間測速" : "", c.flags & 4 ? "科技執法" : "", c.flags & 2 ? "兼闖紅燈" : "", c.flags & 16 ? "學區" : ""].filter(Boolean).join("・");
-    const limit = c.limit && !(c.flags & 4) ? `速限 ${c.limit}・` : "";
+    const limit = c.limit ? `速限 ${c.limit}・` : "";
     return `<div class="pop"><b>${esc(c.addr)}</b><span>${limit}${App.dirName(c.dir)}${tags ? `・${tags}` : ""}</span>${c.note ? `<span>取締：${esc(c.note)}</span>` : ""}<small>${c.flags & 8 ? "縣市警察局資料" : "警政署資料"}</small></div>`;
   }
 
@@ -338,7 +340,7 @@ window.NightOwlMarks = (() => {
     for (const m of App.loadMarks()) {
       const mk = L.marker([m.lat, m.lng], { icon: markIcon(m), draggable: true, autoPan: true }).addTo(markLayer);
       mk.mkId = m.id;
-      mk.bindPopup(() => `<div class="pop"><b>${esc(m.note) || (m.type === "mobile" ? "移動式測速" : "自建測速點")}</b>
+      mk.bindPopup(() => `<div class="pop"><b>${nameOf(m)}</b>
         <span>${m.limit ? `速限 ${m.limit}・` : ""}${App.dirName(m.dir)}${m.confirmed ? "" : "・待確認"}</span>
         <small>按住拖曳可以修正位置</small>
         <button type="button" class="set-btn pop-edit" data-id="${esc(m.id)}">編輯</button></div>`);

@@ -1,7 +1,7 @@
 // 夜梟 分享標記：產生連結／QR Code，對方打開就能匯入
 // 分享內容放在網址 # 後面，不會傳到任何伺服器（連 GitHub 都收不到）。
 // 格式：#share=<版本><base64url>；版本 2 = deflate 壓縮的 JSON，1 = 沒壓縮（舊瀏覽器）
-// JSON：[[id, 類型(0 固定/1 移動), 緯度×1e5, 經度×1e5, 方向, 速限, 註記, 標記時間(分鐘), 最後看到(分鐘), 次數, 已確認(0/1)], …]
+// JSON：[[id, 類型(0 固定/1 移動/2 科技執法；舊版收到 2 會當成固定), 緯度×1e5, 經度×1e5, 方向, 速限, 註記, 標記時間(分鐘), 最後看到(分鐘), 次數, 已確認(0/1)], …]
 // 對外：window.NightOwlShare = { open(ids?), receive(text) }
 window.NightOwlShare = (() => {
   "use strict";
@@ -20,7 +20,7 @@ window.NightOwlShare = (() => {
   const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
   function pack(m) {
-    return [m.id, m.type === "mobile" ? 1 : 0, Math.round(m.lat * 1e5), Math.round(m.lng * 1e5),
+    return [m.id, m.type === "mobile" ? 1 : m.type === "tech" ? 2 : 0, Math.round(m.lat * 1e5), Math.round(m.lng * 1e5),
       m.dir == null ? null : Math.round(m.dir), m.limit ?? null, m.note || "",
       toMin(m.time), toMin(m.lastSeen || m.time), m.count || 1, m.confirmed ? 1 : 0];
   }
@@ -29,7 +29,7 @@ window.NightOwlShare = (() => {
     const [id, type, lat, lng, dir, limit, note, time, lastSeen, count, confirmed] = a;
     if (typeof id !== "string" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
     return {
-      id: id.slice(0, 40), type: type === 1 ? "mobile" : "fixed",
+      id: id.slice(0, 40), type: type === 1 ? "mobile" : type === 2 ? "tech" : "fixed",
       lat: lat / 1e5, lng: lng / 1e5,
       dir: Number.isFinite(dir) ? dir % 360 : null,
       limit: Number.isFinite(limit) ? limit : null,

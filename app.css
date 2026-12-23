@@ -655,6 +655,7 @@ body.is-locked .lock-cover { display: grid; }
   color: #7fd89a;
 }
 .mk-type--mobile { background: #1d1a33; color: #b4a8ff; }
+.mk-type--tech { background: #10292e; color: #4fc3d9; }
 .mk-main { flex: 1; min-width: 0; font-size: calc(18px * var(--s)); }
 .mk-main b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-main small { display: block; margin-top: 4px; font-size: calc(14px * var(--s)); color: var(--muted); }
@@ -704,6 +705,7 @@ body.is-locked .lock-cover { display: grid; }
   transform: rotate(45deg);
 }
 .mk-pin--mobile { background: #9b8bff; box-shadow: 0 0 0 2px #9b8bff; }
+.mk-pin--tech { background: #4fc3d9; box-shadow: 0 0 0 2px #4fc3d9; }
 .mk-pin.is-pending { background: #0a0a0a; }
 .mk-pin.is-expired { opacity: 0.4; }
 .map-legend {
