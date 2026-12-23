@@ -325,6 +325,38 @@ body.mark-two .mark-btn--mobile { display: block; }
   100% { background: #000; }
 }
 
+/* 直立：羅盤在左，距離、速限疊在右邊（原本各自換行，高度不夠時整區被壓扁，方向字掉到「記住這裡」底下；
+ * 2026-12-23 使用者回報）。這一區不准壓扁，還是不夠時由車速大字縮小、標記按鈕變矮讓出空間 */
+@media (orientation: portrait) {
+  body:not(.nav-split):not(.mirror) .hud-next {
+    flex: none; max-width: 100%;
+    display: grid; grid-template-columns: auto minmax(0, auto); justify-content: center; align-items: center; gap: 1svh 5vw;
+  }
+  body:not(.nav-split):not(.mirror) .hud-compass { grid-column: 1; grid-row: 1 / 3; }
+  body:not(.nav-split):not(.mirror) .hud-dist { grid-column: 2; grid-row: 1; min-width: 0; }
+  body:not(.nav-split):not(.mirror) .hud-dist-label { letter-spacing: 0.02em; line-height: 1.25; }
+  body:not(.nav-split):not(.mirror) .hud-limit { grid-column: 2; grid-row: 2; justify-self: start; padding: 4px 14px 6px; }
+  body:not(.nav-split):not(.mirror) #hud[data-level="0"] .hud-limit,
+  body:not(.nav-split):not(.mirror) .hud-limit.is-empty { display: none; }
+  body:not(.nav-split):not(.mirror) #hud[data-level="0"] .hud-dist { grid-row: 1 / 3; }
+  body:not(.nav-split):not(.mirror) .hud-eyes, body:not(.nav-split):not(.mirror) .hud-sec { flex: none; }
+  body:not(.nav-split):not(.mirror) .hud-speed { width: 100%; min-height: 15svh; container-type: size; }
+  body:not(.nav-split):not(.mirror) .hud-speed-num { font-size: min(42vw, 26svh, calc((100cqh - 30px * var(--s)) * 1.08)); }
+  body:not(.nav-split):not(.mirror) .hud-mark { height: min(18svh, 150px); flex-shrink: 1; min-height: 72px; }
+  /* 區間測速中多一個平均車速框，東西最多：眼睛、羅盤縮小，間距收緊 */
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .hud-eyes { margin-top: 0; }
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .eye { width: min(10vw, 5svh); }
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .hud-compass-dial { width: calc(min(20vw, 10svh) * var(--s)); }
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .hud-next { margin-bottom: 1svh; }
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .hud-speed { min-height: 11svh; }
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .hud-park { min-height: 48px; padding-block: 4px; margin-bottom: 8px; }
+}
+
+/* 矮螢幕（iPhone SE）區間測速中：眼睛先收起來，留給車速 */
+@media (orientation: portrait) and (max-height: 700px) {
+  body:not(.nav-split):not(.mirror) #hud:has(.hud-sec:not([hidden])) .hud-eyes { display: none; }
+}
+
 /* 橫向（手機架橫放、Android 分割畫面） */
 @media (orientation: landscape) and (max-height: 560px) {
   #hud {
