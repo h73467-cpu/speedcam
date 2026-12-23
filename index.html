@@ -61,9 +61,12 @@
       <span class="eye"><i></i></span>
     </section>
 
-    <section class="hud-speed" data-show="showSpeed">
-      <output class="hud-speed-num">--</output>
-      <span class="hud-speed-unit">km/h</span>
+    <section class="hud-speed">
+      <output class="hud-speed-num" data-show="showSpeed">--</output>
+      <div class="hud-speed-sub">
+        <span class="hud-speed-unit" data-show="showSpeed">km/h</span>
+        <span class="hud-heading" data-show="showCompass">--</span>
+      </div>
     </section>
 
     <section class="hud-sec" hidden aria-live="polite">
@@ -74,18 +77,6 @@
     </section>
 
     <section class="hud-next">
-      <div class="hud-compass" data-show="showCompass">
-        <svg class="cmp-dial hud-compass-dial" viewBox="-50 -50 100 100" aria-hidden="true">
-          <g class="cmp-rose">
-            <circle class="cmp-ring" r="47"/>
-            <path class="cmp-ticks" d="M47 0h-7M0 47v-7M-47 0h7M33.2-33.2l-4 4M33.2 33.2l-4-4M-33.2 33.2l4-4M-33.2-33.2l4 4"/>
-            <path class="cmp-ntick" d="M0-47v10"/>
-          </g>
-          <text class="cmp-n" data-deg="0" y="-31">北</text><text data-deg="90" x="31">東</text><text data-deg="180" y="31">南</text><text data-deg="270" x="-31">西</text>
-          <g class="cmp-needle"><path d="M0-24 8 10 0 4-8 10Z"/></g>
-        </svg>
-        <span class="hud-compass-label">--</span>
-      </div>
       <div class="hud-dist" data-show="showDistance">
         <span class="hud-dist-num">--</span>
         <span class="hud-dist-label">下一個測速點</span>
@@ -95,14 +86,15 @@
       </div>
     </section>
 
-    <button class="hud-park" type="button" data-show="showPark"><b class="pin-ico"></b><span class="hud-park-text">記住這裡<small class="hud-park-sub"></small></span></button>
-
     <p class="hud-mirror-hint"><b>點兩下畫面還原</b><small>抬頭顯示：手機平放在儀表板，頂端朝向自己</small></p>
 
+    <div class="hud-actions">
+    <button class="hud-park" type="button" data-show="showPark"><b class="pin-ico"></b><span class="hud-park-text">記住這裡<small class="hud-park-sub"></small></span></button>
     <section class="hud-mark" data-show="showMark">
       <button class="mark-btn" type="button" data-type="fixed"><span>＋ 標記</span></button>
       <button class="mark-btn mark-btn--mobile" type="button" data-type="mobile"><span>＋ 移動式</span></button>
     </section>
+    </div>
   </main>
 
   <!-- 開始畫面（點一下才能啟用語音、螢幕常亮） -->

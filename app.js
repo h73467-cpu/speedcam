@@ -15,7 +15,7 @@
     ["display", "showSpeed", "目前車速", "", true],
     ["display", "showLimit", "速限", "接近測速點時顯示", true],
     ["display", "showDistance", "下一個測速點距離", "", true],
-    ["display", "showCompass", "羅盤方向", "車頭朝哪個方位（例：東北 45°），指針指向車頭方向", true],
+    ["display", "showCompass", "行進方向", "車速下面寫車頭朝哪個方位（例：東北 45°）", true],
     ["display", "showSection", "區間平均速度", "進入區間測速後顯示目前平均速度、還剩多遠；平均超速時告訴你接下來開多少就安全（只有查得到區間長度的路段）", true],
     ["display", "showEyes", "貓頭鷹眼睛", "越接近測速點，眼睛睜得越大", true],
     ["display", "showClock", "時鐘", "", false],
@@ -26,7 +26,7 @@
     ["display", "markTwo", "分成固定式／移動式兩顆", "", false, "showMark"],
     ["display", "showPark", "記住這裡按鈕", "行車畫面和開始畫面的「記住這裡」：按一下記住目前位置（停車處、飯店、登山口）。關掉後仍可在下面「記住的位置」記住、回到這裡", true],
     ["display", "navAuto", "導引時走路自動全螢幕", "回到記住的位置時：走路（10 秒都低於 10 km/h）導引改成全螢幕，開車（12 km/h 以上）時分成測速＋導引兩半。導引畫面右上的按鈕也可以自己切換", true],
-    ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛調暗；車速、距離、羅盤保持清楚", true],
+    ["power", "dimIdle", "平時變暗", "500 公尺內沒有測速點時，貓頭鷹眼睛調暗；車速、距離、方向保持清楚", true],
     ["power", "wakeLock", "螢幕常亮", "行車中不自動鎖定螢幕", true],
     ["power", "autoPause", "停車自動暫停", "停住超過 5 分鐘自動停止定位，並語音告知", true],
     ["alert", "voice", "語音播報", "500 公尺講完整一句（例：前方 500 公尺，測速照相，速限 70），300、150 公尺只說距離。100 公尺的倒數嘟聲由下面的「嘟聲、嗶聲」控制", true],
@@ -75,7 +75,7 @@
     speed: $(".hud-speed-num"),
     dist: $(".hud-dist-num"),
     distLabel: $(".hud-dist-label"),
-    heading: $(".hud-compass-label"),
+    heading: $(".hud-heading"),
     limitBox: $(".hud-limit"),
     limit: $(".hud-limit b"),
     start: $("#start"),
@@ -167,7 +167,10 @@
     hud.classList.toggle("is-over", over);
     checkOverspeed(level);
 
-    if (settings.showSpeed) setText(el.speed, state.speed == null ? "--" : String(Math.round(state.speed)));
+    if (settings.showSpeed) {
+      setText(el.speed, state.speed == null ? "--" : String(Math.round(state.speed)));
+      el.speed.classList.toggle("is-3", state.speed >= 99.5); // 三位數字級小一點才放得下，兩位數就放到最大
+    }
     if (settings.showLimit) {
       setText(el.limit, state.limit == null ? "--" : String(state.limit));
       el.limitBox.classList.toggle("is-empty", state.limit == null);
@@ -190,7 +193,7 @@
     syncCountdown();
   }
 
-  // 羅盤（測速畫面、導引共用）：指針固定朝上＝前方，刻度盤跟著轉（朝東時「北」在左邊）
+  // 羅盤（導引用；測速畫面 2026-12-23 起只寫方位字，小羅盤佔位置又看不清楚）：指針固定朝上＝前方，刻度盤跟著轉（朝東時「北」在左邊）
   // 刻度盤慢慢轉過去、走最短的路，不會從 359° 繞一圈到 0°；方位字只移動位置、不跟著轉，永遠是正的
   // turn(null)：不知道方向 → 刻度盤轉回北方朝上
   // 導引用的羅盤另外傳指針方向：turn(車頭方位, 目的地方位) → 指針轉到目的地（相對於畫面上方＝車頭）
@@ -228,15 +231,13 @@
     const deg = Math.round((h + 360) % 360) % 360;
     return `${DIR_NAMES[Math.round(deg / 45) % 8]} ${deg}°`;
   };
-  const hudCompass = makeCompass($(".hud-compass-dial"));
   function headingNow() {
     if (state.mode === "demo") return simHeading;
     return state.mode ? motion.heading : null;
   }
   function renderCompass() {
     const h = headingNow();
-    if (h == null) { setText(el.heading, "--"); return; } // 沒有方向：刻度盤停在原地，不畫指針
-    hudCompass.turn(h);
+    if (h == null) { setText(el.heading, "--"); return; }
     setText(el.heading, headingText(h));
   }
 
@@ -1477,9 +1478,10 @@
 
   // ---------------- 更新內容 ----------------
   // ⚠ 和 sw.js 的 VERSION 一起改；更新後第一次打開會跳出這張卡片，設定頁最下面也能再看
-  const APP_VERSION = "2026-12-23.2";
+  const APP_VERSION = "2026-12-23.3";
   const WHATS_NEW = [
-    "修正手機直立時羅盤下面的方向字被「記住這裡」擋住：羅盤放左邊，距離和速限疊在右邊，標記按鈕稍微變矮",
+    "行車畫面重新排版：「記住這裡」「標記」並排在最下面，橫放時在左側上下排列；車速字更大",
+    "小羅盤拿掉，行進方向（例：東南 135°）改寫在車速下面；直立、橫放、導引分半都不再互相遮住",
     "自建標記可以選「科技執法」：官方資料沒有的路口可以自己補，提醒時會說「路口科技執法」（停車後在標記整理裡選類型）",
     "修正有些科技執法路口完全沒提醒：沿臺中環中路開到西屯路口沒有報，原因是官方座標偏在路口一角、車道離太遠；全台類似的路口一起修正",
     "科技執法標上速限：官方資料有寫速限的點（目前 85 處，在彰化、雲林、嘉義、臺南、屏東），畫面、語音、地圖都會標；沒寫的照舊顯示「--」",
