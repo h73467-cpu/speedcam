@@ -1,7 +1,7 @@
 {
- "version": "2e9254d042bb",
- "built": "2026-12-30 09:33",
- "diffAt": "2026-12-27 07:59",
+ "version": "d323fde478c0",
+ "built": "2026-12-31 09:19",
+ "diffAt": "2026-12-31 09:19",
  "source": {
   "name": "警政署 測速執法設置點",
   "url": "https://data.gov.tw/dataset/7320",
@@ -25,12 +25,12 @@
   },
   "newtaipei": {
    "name": "新北市",
-   "hash": "0e4263d8eba5",
+   "hash": "3784b4260aba",
    "count": 194
   },
   "taoyuan": {
    "name": "桃園市",
-   "hash": "fb552511f65d",
+   "hash": "a8cceb9c55b3",
    "count": 266
   },
   "hsinchu-city": {
@@ -158,7 +158,7 @@
    "tech": 0,
    "added": 0,
    "removed": 0,
-   "modified": 0
+   "modified": 2
   },
   {
    "name": "桃園市",
@@ -166,8 +166,8 @@
    "fixed": 187,
    "section": 3,
    "tech": 76,
-   "added": 0,
-   "removed": 0,
+   "added": 4,
+   "removed": 2,
    "modified": 0
   },
   {
@@ -208,7 +208,7 @@
    "tech": 69,
    "added": 0,
    "removed": 0,
-   "modified": 1
+   "modified": 0
   },
   {
    "name": "彰化縣",
@@ -374,7 +374,7 @@
    "kind": "tech",
    "count": 79,
    "dataset": "135957",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "newtaipei-sec",
@@ -382,7 +382,7 @@
    "kind": "section",
    "count": 25,
    "dataset": "126156",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "taoyuan-tech",
@@ -390,7 +390,7 @@
    "kind": "tech",
    "count": 137,
    "dataset": "178168",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "hsinchu-city-tech",
@@ -446,7 +446,7 @@
    "kind": "tech",
    "count": 57,
    "dataset": "172905",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "changhua-sec",
@@ -454,7 +454,7 @@
    "kind": "section",
    "count": 1,
    "dataset": "178161",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "nantou-sec",
@@ -486,7 +486,7 @@
    "kind": "tech",
    "count": 22,
    "dataset": "178357",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "kaohsiung-cross",
@@ -558,7 +558,7 @@
    "kind": "tech",
    "count": 9,
    "dataset": "178121",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "kinmen-sec",
@@ -566,7 +566,7 @@
    "kind": "section",
    "count": 2,
    "dataset": "178120",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   },
   {
    "key": "freeway-red",
@@ -574,7 +574,7 @@
    "kind": "tech",
    "count": 10,
    "dataset": "100856",
-   "fetched": "2026-12-30"
+   "fetched": "2026-12-31"
   }
  ],
  "skipped": 0,
@@ -586,6 +586,6 @@
  "approaches": {
   "hash": "283cc0bb4941",
   "count": 1350,
-  "targets": 1365
+  "targets": 1367
  }
 }
